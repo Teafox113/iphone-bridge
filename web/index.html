@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f1f5fb">
+  <meta name="format-detection" content="telephone=no, date=no, email=no, address=no, url=no">
   <meta name="referrer" content="strict-origin">
   <title>iPhone Bridge</title>
   <style>
@@ -48,7 +49,7 @@
       padding:24px 16px;
       padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
     }
-    button,input { font:inherit; color:inherit; }
+    button,input,textarea { font:inherit; color:inherit; }
     button,summary { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
     button { border:0; background:none; padding:0; font-weight:650; transition:transform .16s ease,background-color .2s,border-color .2s; }
     button:disabled { cursor:default; opacity:.55; }
@@ -106,7 +107,12 @@
     #computer-label { display:block; font-size:1.05rem; overflow-wrap:anywhere; }
     .caption { font-size:.8rem; gap:5px; }
     .caption svg { width:16px; height:16px; }
-    .receiver { gap:10px; margin-bottom:20px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+    .receiver { gap:10px; }
+    .session { display:flex; align-items:center; gap:3px 12px; flex-wrap:wrap; margin:10px 0 16px; color:var(--muted); font-size:.8rem; }
+    #device-label { font-weight:650; overflow-wrap:anywhere; color:var(--ink); }
+    #stop-notice { flex:auto; }
+    #transfer-panel[data-ended] :is(.directions,.transfer-heading,.drop,.camera-note,#action-bar,#queue) { display:none; }
+    #speed { font-size:.79rem; font-variant-numeric:tabular-nums; color:var(--muted); }
     #pixel-anim { flex:0 0 50px; width:50px; height:50px; border-radius:11px; background:var(--rain-bg); }
     .transfer-heading { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:space-between; align-items:baseline; }
     .transfer-heading small { color:var(--muted); font-size:.8rem; }
@@ -116,10 +122,29 @@
       background:var(--tint); border:var(--outline) solid transparent; font-size:.96rem; }
     .action svg { height:46px; width:56px; color:var(--accent); transition:transform .22s; }
     .action.files { background:var(--page); border-color:var(--line); }
-    .directions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; margin-bottom:18px; border-radius:var(--corner); background:var(--page); }
-    .directions button { min-height:44px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 4px; color:var(--muted); border-radius:calc(var(--corner) * .8); font-size:.92rem; }
+    .directions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px; margin-bottom:18px; border-radius:var(--corner); background:var(--page); }
+    .directions button { position:relative; min-height:44px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 4px; color:var(--muted); border-radius:calc(var(--corner) * .8); font-size:.92rem; }
     .directions button[aria-pressed="true"] { color:var(--accent); background:var(--panel); box-shadow:0 1px 5px #10245414; }
-    #share-count { padding:1px 6px; background:var(--accent); color:var(--on-accent); font-size:.75rem; border-radius:var(--corner); }
+    .directions .badge { position:absolute; inset:-7px -3px auto auto; min-width:19px; padding:1px 5px; background:var(--accent); color:var(--on-accent); font-size:.75rem; border-radius:var(--corner); }
+    .chat-heading h1 { font-size:1.24rem; }
+    .thread { margin:12px 0; padding:2px 4px; list-style:none; max-height:clamp(180px,34vh,370px); overflow:auto; overscroll-behavior:contain; }
+    .thread li { width:fit-content; max-width:94%; min-width:min(168px,100%); padding:5px 13px 12px; background:var(--page); border-radius:var(--corner); border-bottom-left-radius:2px; }
+    .thread li + li { margin-top:10px; }
+    .thread .mine { margin-left:auto; background:var(--tint); border-bottom-left-radius:var(--corner); border-bottom-right-radius:2px; }
+    .thread .link { min-height:44px; font-size:.8rem; }
+    .thread .link svg { width:15px; height:15px; }
+    .thread p { font-size:.96rem; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
+    .thread:empty { display:none; }
+    #no-messages { margin:14px 0; }
+    #message-feedback { margin:10px 0; font-size:.85rem; }
+    .compose { padding:10px 12px; border:var(--outline) solid var(--line); border-radius:var(--corner); }
+    .compose:focus-within { border-color:var(--accent); }
+    .compose textarea { display:block; width:100%; min-height:68px; max-height:35vh; padding:2px 0; border:0; background:none; resize:vertical; outline:none; }
+    .compose textarea::placeholder { color:var(--muted); }
+    .compose .primary { width:auto; gap:8px; min-height:44px; padding:10px 16px; font-size:.92rem; }
+    .compose .primary svg { width:18px; height:18px; }
+    .compose .detail { font-variant-numeric:tabular-nums; }
+    #chat-note { margin:12px 0 0; }
     .camera { grid-column:1 / -1; min-height:54px; flex-direction:row; flex-wrap:wrap; gap:4px 10px; padding:10px; color:var(--accent); border-color:var(--line); background:var(--panel); }
     .camera svg { width:24px; height:24px; }
     .camera small { font-size:.8rem; color:var(--muted); font-weight:500; }
@@ -201,6 +226,7 @@
       .action { font-size:.88rem; }
       .device { gap:8px; }
       .receiver .link svg { display:none; }
+      .directions button { padding-inline:1px; font-size:.82rem; }
     }
     @media(max-height:520px) { .hero { max-height:82px; } .action-bar.active { position:static; } }
     @media(prefers-reduced-motion:reduce) {
@@ -213,6 +239,8 @@
     <defs>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
       <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".7" fill="currentColor"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+      <symbol id="chat" viewBox="0 0 24 24"><path d="M6 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-6 4zM7 8h10M7 12h5"/></symbol>
       <symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
       <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
       <symbol id="document" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zm9 0v5h5M9 12h6m-6 4h4"/></symbol>
@@ -302,11 +330,13 @@
             <span class="caption reading" id="tube-label" hidden></span>
           </div>
         </div>
-        <button type="button" id="disconnect" class="link"><svg aria-hidden="true"><use href="#leave"/></svg>中斷連線</button>
+        <button type="button" id="disconnect" class="link"><svg aria-hidden="true"><use href="#leave"/></svg><span id="disconnect-title">中斷連線</span></button>
       </div>
-      <nav class="directions" aria-label="傳送方向">
+      <p class="session"><span id="device-label"></span><span id="stop-notice" role="status"></span></p>
+      <nav class="directions" aria-label="傳輸方式">
         <button type="button" id="to-pc" aria-controls="outgoing" aria-pressed="true">傳到電腦</button>
-        <button type="button" id="to-phone" aria-controls="incoming" aria-pressed="false">從電腦接收 <span id="share-count" hidden></span></button>
+        <button type="button" id="to-phone" aria-controls="incoming" aria-pressed="false">從電腦接收<span id="share-count" class="badge" hidden></span></button>
+        <button type="button" id="to-chat" aria-controls="messages" aria-pressed="false">文字互傳<span id="unread" class="badge" role="status" hidden></span></button>
       </nav>
       <div id="incoming" hidden>
         <div class="between">
@@ -316,6 +346,23 @@
         <p class="detail" id="shares-hint" role="status">正在取得清單…</p>
         <p class="message" role="status" id="share-message"></p>
         <ul class="list share-files" id="share-list" aria-label="可下載的檔案"></ul>
+      </div>
+      <div id="messages" hidden>
+        <div class="between chat-heading">
+          <h1 id="messages-title">文字與網址</h1>
+          <button type="button" class="link" id="refresh-messages"><svg aria-hidden="true"><use href="#retry"/></svg>重新整理</button>
+        </div>
+        <p class="empty" id="no-messages"><svg aria-hidden="true"><use href="#chat"/></svg>可在手機與電腦間傳送文字</p>
+        <ol class="thread" id="thread" aria-label="本次配對訊息" tabindex="0"></ol>
+        <p class="message" id="message-feedback" role="status"></p>
+        <form id="compose" class="compose" autocomplete="off">
+          <textarea id="draft" rows="3" maxlength="2000" aria-label="傳送文字或網址給電腦" aria-describedby="char-count chat-note" placeholder="輸入文字或貼上網址…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="enter"></textarea>
+          <div class="between">
+            <span id="char-count" class="detail">0 / 2000</span>
+            <button type="submit" class="primary" id="send-message" disabled><svg aria-hidden="true"><use href="#send-icon"/></svg><span>傳送</span></button>
+          </div>
+        </form>
+        <p id="chat-note" class="detail">本次配對只保留最近 30 則。網址以純文字顯示，點「複製」即可貼到其他 App。</p>
       </div>
       <div id="outgoing">
         <div class="transfer-heading">
@@ -368,6 +415,7 @@
               <div class="between"><span id="progress-count" role="status"></span><b id="progress-percent"></b></div>
               <div class="meter" role="progressbar" aria-label="總傳送進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><i id="progress-bar"></i></div>
               <p id="progress-file"></p>
+              <p id="speed"></p>
             </div>
           </div>
           <button class="primary" id="send" type="button" disabled>
@@ -387,7 +435,7 @@
         </div>
       </div>
     </section>
-    <p class="footnote"><svg aria-hidden="true"><use href="#wifi"/></svg><span>請使用同一個私人 Wi-Fi，檔案傳輸未加密。</span></p>
+    <p class="footnote"><svg aria-hidden="true"><use href="#wifi"/></svg><span id="network-note">請使用同一個私人 Wi-Fi，傳輸內容未加密。</span></p>
     <footer class="creator">BY floofyfox</footer>
   </main>
   <script>
@@ -419,6 +467,8 @@
       let retry = false;
       let batchPercent = null;
       let wasAway = false;
+      let abandoning = null;
+      if (location.protocol === 'https:') el('network-note').textContent = 'HTTPS 加密連線，請確認電腦與手機使用同一個私人網路。';
 
       // The LAN page normally runs over HTTP. Only offer wake lock where the browser exposes it.
       const canStayAwake = window.isSecureContext && typeof navigator.wakeLock?.request === 'function';
@@ -481,6 +531,7 @@
       function rememberToken(value) {
         if (token && token !== value) {
           for (const item of files) {
+            item.inBatch = false;
             if (!item.offset) continue;
             item.offset = 0;
             item.row.querySelector('.detail').textContent = formatSize(item.file.size) + ' · 需重新傳送';
@@ -634,6 +685,7 @@
       }
       document.addEventListener('visibilitychange', () => {
         updateTile();
+        resetRate();
         if (document.hidden) {
           if (activeUpload) wasAway = true;
           releaseScreen();
@@ -651,6 +703,11 @@
 
       function showLogin(label, text, error = false) {
         resetShares();
+        resetMessages();
+        delete transfer.dataset.ended;
+        el('disconnect-title').textContent = '中斷連線';
+        el('device-label').textContent = '';
+        el('stop-notice').textContent = '';
         document.title = 'iPhone Bridge';
         transfer.hidden = true;
         login.hidden = false;
@@ -667,11 +724,13 @@
         status.classList.add('online');
         status.textContent = '已連線';
         el('computer-label').textContent = data.computer || 'Windows 電腦';
+        updateSession(data);
         code.value = '';
         if (data.theme) applyTheme(data.theme);
         if (retry) message(el('transfer-message'), '已重新配對，請確認電腦上的收件紀錄，再傳送剩餘項目。');
         updateQueue();
         refreshShares();
+        syncMessages();
       }
 
       // The same request path restores a tab's session or exchanges a new pairing code.
@@ -736,6 +795,7 @@
         rememberToken('');
         clearQueue();
         showLogin('已中斷', '重新輸入電腦上的連線碼即可連線。');
+        if (!key) return;
         try {
           const response = await fetch('/api/disconnect', {
             method:'POST', headers:{ 'X-Session-Key':key }, redirect:'error', keepalive:true
@@ -776,6 +836,7 @@
           if (position < 0) return;
           files.splice(position,1);
           discardPartial(item);
+          if (item.inBatch && !files.some(other => other.inBatch)) abandonBatch();
           removeRow(item);
           retry = !!files[0]?.attempted;
           message(el('transfer-message'));
@@ -819,6 +880,7 @@
         item.row.remove();
       }
       function clearQueue() {
+        if (files.some(item => item.inBatch)) abandonBatch();
         files.forEach(item => { discardPartial(item); removeRow(item); });
         files.length = 0;
         retry = false;
@@ -894,6 +956,227 @@
         addFiles(event.dataTransfer.files);
       });
 
+      const chatTab = el('to-chat');
+      const chat = el('messages');
+      const thread = el('thread');
+      const draft = el('draft');
+      const chatFeedback = el('message-feedback');
+      const unread = el('unread');
+      const refreshChat = el('refresh-messages');
+      const sendMessage = el('send-message');
+      let snapshot = '';
+      let readTimes = new Set();
+      let chatRequest = null;
+      let posting = false;
+      let missedUpdates = 0;
+      let stopMode = 'manual';
+      const stopLabels = {
+        manual:'由電腦手動停收',
+        batch:'一批傳完後，閒置 15 秒自動停收',
+        idle10:'閒置 10 分鐘後自動停收',
+        idle30:'閒置 30 分鐘後自動停收'
+      };
+
+      function updateSession(data) {
+        if (data.device) el('device-label').textContent = '本機 ' + data.device;
+        if (Object.prototype.hasOwnProperty.call(stopLabels,data.autoStop)) stopMode = data.autoStop;
+        const notice = el('stop-notice');
+        if (notice.textContent !== stopLabels[stopMode]) notice.textContent = stopLabels[stopMode];
+      }
+      function updateDraft() {
+        el('char-count').textContent = draft.value.length + ' / 2000';
+        draft.readOnly = posting;
+        sendMessage.disabled = posting || !draft.value.trim() || draft.value.length > 2000;
+        sendMessage.querySelector('span').textContent = posting ? '傳送中' : '傳送';
+      }
+      function clearConversation() {
+        snapshot = '';
+        thread.replaceChildren();
+        el('no-messages').hidden = false;
+        readTimes.clear();
+        unread.hidden = true;
+        unread.textContent = '';
+        unread.removeAttribute('aria-label');
+      }
+      function resetMessages() {
+        chatRequest?.abort();
+        chatRequest = null;
+        refreshChat.disabled = posting = false;
+        missedUpdates = 0;
+        clearConversation();
+        draft.value = '';
+        updateDraft();
+        message(chatFeedback);
+      }
+
+      function expirePairing() {
+        if (!token) return;
+        activeUpload?.abort();
+        rememberToken('');
+        if (!files.length && el('receipt').childElementCount) {
+          // Let the sender inspect the PC's saved filenames after the pairing ends.
+          resetShares();
+          resetMessages();
+          transfer.dataset.ended = 'true';
+          status.textContent = '連線結束';
+          status.classList.remove('online');
+          el('device-label').textContent = '';
+          el('stop-notice').textContent = '連線已結束。以下是本次已儲存的檔案。';
+          el('disconnect-title').textContent = '關閉紀錄';
+          return;
+        }
+        const text = files.length ? '剩餘 ' + files.length + ' 個項目已保留。重新配對後，未完成的檔案需從頭傳送。' :
+          '電腦已停止接收或解除配對。請確認電腦上的接收開關，再輸入新的連線碼。';
+        showLogin('配對已失效',text,true);
+      }
+      async function copyMessage(content, button) {
+        // Never inspect the clipboard. On LAN HTTP, select the exact text for native copy.
+        let copied = false;
+        if (window.isSecureContext && navigator.clipboard?.writeText) {
+          try { await navigator.clipboard.writeText(content.textContent); copied = true; } catch {}
+        }
+        if (!content.isConnected) return;
+        if (!copied) {
+          try {
+            const selection = getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(content);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            copied = document.execCommand('copy');
+            if (copied) selection.removeAllRanges();
+          } catch {}
+        }
+        if (copied) {
+          const label = button.querySelector('span');
+          label.textContent = '已複製';
+          setTimeout(() => { label.textContent = '複製'; },2000);
+        }
+        message(chatFeedback,copied ? '已複製文字。' : '請長按訊息選取文字，再點「複製」。');
+      }
+      function markRead() {
+        readTimes = new Set(Array.from(thread.children,row => row.dataset.time));
+        unread.hidden = true;
+        unread.textContent = '';
+        unread.removeAttribute('aria-label');
+      }
+      function renderMessages(data, sent) {
+        if (!Array.isArray(data.messages)) throw new Error();
+        updateSession(data);
+        const entries = data.messages.slice(-30);
+        const signature = JSON.stringify(entries);
+        if (snapshot === signature) return;
+        const atBottom = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 36;
+        const showLatest = sent || !snapshot || atBottom;
+        const rows = document.createDocumentFragment();
+        let count = 0;
+        for (const entry of entries) {
+          const row = document.createElement('li');
+          row.dataset.time = entry.time;
+          if (!entry.fromPc) row.className = 'mine';
+          else if (!readTimes.has(entry.time)) count++;
+          row.innerHTML = '<div class="between"><span class="detail"></span>' +
+            '<button type="button" class="link"><svg aria-hidden="true"><use href="#copy"/></svg><span>複製</span></button></div>' +
+            '<p dir="auto"></p>';
+          const time = new Date(entry.time).toLocaleTimeString('zh-TW',{ hour:'2-digit',minute:'2-digit',hour12:false });
+          row.querySelector('.detail').textContent = (entry.fromPc ? '電腦' : '本機') + ' · ' + time;
+          const content = row.querySelector('p');
+          content.textContent = entry.text;
+          const button = row.querySelector('button');
+          button.addEventListener('click',() => copyMessage(content,button));
+          rows.append(row);
+        }
+        snapshot = signature;
+        thread.replaceChildren(rows);
+        el('no-messages').hidden = entries.length > 0;
+        if (!chat.hidden && !document.hidden && showLatest) {
+          thread.scrollTop = thread.scrollHeight;
+          markRead();
+        } else {
+          unread.hidden = !count;
+          unread.textContent = count ? String(count) : '';
+          unread.setAttribute('aria-label',count + ' 則未讀訊息');
+          if (!chat.hidden && count) message(chatFeedback,'有新訊息，向下捲動查看。');
+        }
+      }
+      async function syncMessages(text) {
+        const sending = typeof text === 'string';
+        if (!token || transfer.hidden || document.hidden || posting) return;
+        if (chatRequest && !sending) return;
+        chatRequest?.abort();
+        const key = token;
+        const controller = chatRequest = new AbortController();
+        const timer = setTimeout(() => controller.abort(),10000);
+        refreshChat.disabled = true;
+        const options = { headers:{ 'X-Session-Key':key }, cache:'no-store', redirect:'error', signal:controller.signal };
+        if (sending) {
+          options.method = 'POST';
+          options.headers['Content-Type'] = 'application/json';
+          options.body = JSON.stringify({ text });
+          posting = true;
+          updateDraft();
+          message(chatFeedback);
+        }
+        try {
+          const response = await fetch('/api/messages',options);
+          if (controller !== chatRequest || token !== key) return;
+          if (response.status === 401) return expirePairing();
+          const data = await response.json();
+          if (controller !== chatRequest || token !== key) return;
+          if (!response.ok) {
+            if (sending && data.error) {
+              message(chatFeedback,data.error,true);
+              return;
+            }
+            throw new Error();
+          }
+          renderMessages(data,sending);
+          if (sending) {
+            draft.value = '';
+            message(chatFeedback,'已傳送到電腦。');
+          } else if (missedUpdates && !draft.value) message(chatFeedback);
+          missedUpdates = 0;
+        } catch {
+          if (controller !== chatRequest || token !== key) return;
+          if (++missedUpdates >= 2) {
+            clearConversation();
+            const notice = stopMode === 'manual' ? '暫時找不到電腦，請確認接收開關與 Wi-Fi。' :
+              '無法連線，電腦可能已自動停收。請查看電腦的接收開關。';
+            if (el('stop-notice').textContent !== notice) el('stop-notice').textContent = notice;
+          }
+          const error = sending ? '無法確認送達。請先重新整理，確認訊息紀錄再決定是否重送。' :
+            '無法更新訊息，請檢查連線或按「重新整理」。';
+          if (chatFeedback.textContent !== error) message(chatFeedback,error,true);
+        } finally {
+          clearTimeout(timer);
+          if (controller === chatRequest) {
+            chatRequest = null;
+            refreshChat.disabled = posting = false;
+            updateDraft();
+          }
+        }
+      }
+      draft.addEventListener('input',updateDraft);
+      el('compose').addEventListener('submit',event => {
+        event.preventDefault();
+        if (!sendMessage.disabled) syncMessages(draft.value);
+      });
+      refreshChat.addEventListener('click',() => syncMessages());
+      thread.addEventListener('scroll',() => {
+        if (!unread.hidden && !chat.hidden && !document.hidden &&
+            thread.scrollHeight - thread.scrollTop - thread.clientHeight < 36) {
+          markRead();
+          message(chatFeedback);
+        }
+      },{ passive:true });
+      // Only poll while visible. Other tabs still collect a quiet unread count.
+      let messageTick = 0;
+      setInterval(() => {
+        if (!chat.hidden || ++messageTick % 2 === 0) syncMessages();
+      },6000);
+      window.addEventListener('pagehide',resetMessages);
+      window.addEventListener('pageshow',event => { if (event.persisted) syncMessages(); });
+
       // Fetch only metadata here. The browser streams each requested file directly into its downloads.
       const phoneTab = el('to-phone');
       const pcTab = el('to-pc');
@@ -906,31 +1189,37 @@
       let checkingDownload = false;
       let outgoingStatus = null;
 
-      function showDirection(incoming) {
+      function showDirection(tab) {
         if (activeUpload) return;
-        if (incoming && !outgoingStatus) {
+        const outgoing = tab === pcTab;
+        const incoming = tab === phoneTab;
+        if (!outgoing && !outgoingStatus) {
           outgoingStatus = { label:status.textContent, online:status.classList.contains('online'), title:document.title };
           status.textContent = '已連線';
           status.classList.add('online');
-          document.title = '從電腦接收 · iPhone Bridge';
           el('tube-label').hidden = true;
-        } else if (!incoming && outgoingStatus) {
+        } else if (outgoing && outgoingStatus) {
           status.textContent = outgoingStatus.label;
           status.classList.toggle('online',outgoingStatus.online);
           document.title = outgoingStatus.title;
           el('tube-label').hidden = batchPercent !== 100;
           outgoingStatus = null;
         }
+        if (!outgoing) document.title = (incoming ? '從電腦接收' : '文字互傳') + ' · iPhone Bridge';
         el('incoming').hidden = !incoming;
-        el('outgoing').hidden = incoming;
-        transfer.setAttribute('aria-labelledby', incoming ? 'shares-title' : 'transfer-title');
-        phoneTab.setAttribute('aria-pressed',String(incoming));
-        pcTab.setAttribute('aria-pressed',String(!incoming));
+        el('outgoing').hidden = !outgoing;
+        chat.hidden = tab !== chatTab;
+        transfer.setAttribute('aria-labelledby', outgoing ? 'transfer-title' : incoming ? 'shares-title' : 'messages-title');
+        for (const button of [phoneTab,pcTab,chatTab]) button.setAttribute('aria-pressed',String(tab === button));
         updateTile();
         if (incoming) refreshShares();
+        if (tab === chatTab) {
+          markRead();
+          thread.scrollTop = thread.scrollHeight;
+          syncMessages();
+        }
       }
-      pcTab.addEventListener('click', () => showDirection(false));
-      phoneTab.addEventListener('click', () => showDirection(true));
+      for (const tab of [phoneTab,pcTab,chatTab]) tab.addEventListener('click',() => showDirection(tab));
       refresh.addEventListener('click', () => {
         message(shareMessage);
         refreshShares();
@@ -945,7 +1234,7 @@
         shareHint.textContent = '正在取得清單…';
         el('share-count').hidden = true;
         message(shareMessage);
-        showDirection(false);
+        showDirection(pcTab);
       }
       function renderShares(entries) {
         const signature = JSON.stringify(entries);
@@ -988,11 +1277,7 @@
             headers:{ 'X-Session-Key':key }, signal:controller.signal, cache:'no-store', redirect:'error'
           });
           if (controller !== shareRequest || token !== key || activeUpload) return;
-          if (response.status === 401) {
-            rememberToken('');
-            showLogin('需要重新連線', '連線已逾期。請在此頁輸入電腦上的連線碼，重新配對。', true);
-            return;
-          }
+          if (response.status === 401) return expirePairing();
           if (!response.ok) throw new Error();
           const data = await response.json();
           if (controller !== shareRequest || token !== key || activeUpload) return;
@@ -1077,7 +1362,10 @@
       let downloadIndex = 0;
       setInterval(() => refreshShares(),20000);
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refreshShares();
+        if (!document.hidden) {
+          refreshShares();
+          syncMessages();
+        }
       });
 
       function updateQueue() {
@@ -1096,7 +1384,7 @@
         clear.hidden = !count || busy;
         pickers.forEach(button => button.disabled = busy);
         el('camera').disabled = busy || !!files[0]?.camera;
-        phoneTab.disabled = busy;
+        phoneTab.disabled = chatTab.disabled = busy;
         disconnect.disabled = busy;
         files.forEach(item => item.remove.hidden = busy);
         el('progress-wrap').hidden = !busy;
@@ -1118,6 +1406,45 @@
           (retry ? '繼續傳送 ' : '傳送 ') + count + ' 個項目';
         updateTile();
       }
+      // Count only newly sent bytes in a short moving window. On a resume, the first
+      // confirmed offset becomes the baseline instead of being counted as new traffic.
+      const speed = el('speed');
+      const samples = [];
+      let rateTimeout = 0;
+      let lastRate = 0;
+      function resetRate() {
+        clearTimeout(rateTimeout);
+        samples.length = 0;
+        lastRate = 0;
+        speed.textContent = '';
+      }
+      function formatRemaining(seconds) {
+        if (seconds < 1) return '不到 1 秒';
+        if (seconds < 60) return Math.ceil(seconds) + ' 秒';
+        const minutes = Math.ceil(seconds / 60);
+        if (minutes < 60) return minutes + ' 分鐘';
+        return Math.floor(minutes / 60) + ' 小時' + (minutes % 60 ? ' ' + minutes % 60 + ' 分鐘' : '');
+      }
+      function sampleRate(bytes,total) {
+        if (!activeUpload || document.hidden || !total) return;
+        if (bytes >= total) return resetRate();
+        const now = performance.now();
+        const previous = samples[samples.length - 1];
+        if (previous && bytes === previous.bytes) return;
+        if (previous && bytes < previous.bytes) resetRate();
+        samples.push({bytes,time:now});
+        while (samples.length > 2 && samples[1].time < now - 6500) samples.shift();
+        clearTimeout(rateTimeout);
+        rateTimeout = setTimeout(() => { speed.textContent = ''; },4000);
+        const elapsed = now - samples[0].time;
+        if (elapsed < 1000 || now - lastRate < 450) return;
+        const rate = (bytes - samples[0].bytes) * 1000 / elapsed;
+        if (!(rate > 0)) return;
+        lastRate = now;
+        const unit = rate < 1024 ? Math.max(1,Math.round(rate)) + ' B' : formatSize(Math.round(rate));
+        speed.textContent = unit + '/s · 約剩 ' + formatRemaining((total - bytes) / rate);
+      }
+
       function showProgress(fraction, confirmed = false) {
         // The server confirms the completed write separately from the network transfer.
         const percent = confirmed ? 100 : Math.min(99, Math.floor(fraction * 100));
@@ -1130,6 +1457,28 @@
         el('progress-percent').textContent = percent + '%';
         el('progress-bar').style.transform = 'scaleX(' + percent / 100 + ')';
         if (motion.matches || confirmed) updateTile();
+      }
+      function abandonBatch() {
+        if (!token || abandoning) return;
+        const key = token;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(),8000);
+        abandoning = fetch('/api/batch',{
+          method:'DELETE', headers:{ 'X-Session-Key':key }, signal:controller.signal,
+          keepalive:true, redirect:'error'
+        }).then(response => {
+          if (token !== key) return;
+          if (response.status === 401) expirePairing();
+          else if (!response.ok) throw new Error();
+        }).catch(() => {
+          if (key === token && !activeUpload) {
+            message(el('transfer-message'),'未能通知電腦結束上一批，自動停收可能延後。',true);
+            el('action-bar').hidden = false;
+          }
+        }).finally(() => {
+          clearTimeout(timer);
+          abandoning = null;
+        });
       }
       async function discardPartial(item) {
         if (!token || !item.attempted || item.file.size <= chunkBytes) return;
@@ -1205,12 +1554,16 @@
         if (item.attempted) {
           el('progress-count').textContent = '正在確認電腦是否已儲存…';
           const receipt = await requestTransfer('/api/receipt',headers,null);
-          if (receipt) return savedName(receipt,file);
+          if (receipt) {
+            item.usedReceipt = true;
+            return savedName(receipt,file);
+          }
         }
         item.attempted = true;
         el('progress-count').textContent = label;
         const data = new FormData();
         data.append('file',file,file.name);
+        progress(0);
         const result = await requestTransfer('/api/upload',headers,data,progress);
         return savedName(result,file);
       }
@@ -1220,6 +1573,7 @@
         item.attempted = true;
         const metadata = JSON.stringify({ name:file.name, size:file.size, lastModified:file.lastModified });
         let result = await requestTransfer('/api/resume',{ ...headers, 'Content-Type':'application/json' },metadata);
+        if (result.complete) item.usedReceipt = true;
         if (!result.complete && result.chunkSize !== chunkBytes) throw new Error('電腦與手機的傳輸版本不符，請重新連線。');
         el('progress-count').textContent = label;
         // Advance only by durable offsets acknowledged by the PC. A lost reply is recovered by /resume.
@@ -1235,7 +1589,10 @@
           const end = Math.min(offset + chunkBytes,file.size);
           result = await requestTransfer('/api/chunk',{
             ...headers, 'X-File-Offset':String(offset), 'Content-Type':'application/octet-stream'
-          },file.slice(offset,end,'application/octet-stream'));
+          },file.slice(offset,end,'application/octet-stream'),fraction => {
+            // Sample an in-flight chunk for throughput only. The meter waits for the PC's acknowledgement.
+            progress((offset + (end - offset) * fraction) / file.size,true);
+          });
           if (result.offset !== end && !result.complete) throw new Error('未確認這個區塊，請重試。');
         }
       }
@@ -1245,16 +1602,25 @@
           'X-Batch-Bytes':String(batch.total), 'X-Batch-Sent':String(batch.sent),
           'X-Batch-Index':String(batch.index), 'X-Batch-Count':String(batch.count)
         };
+        if (batch.quickCapture) headers['X-Quick-Capture'] = '1';
+        if (item.attempted) resetRate();
+        const hasNext = batch.quickCapture || batch.index < batch.count;
+        if (hasNext) item.hadNext = true;
         const label = item.camera ? '正在傳送照片' : '正在傳送 ' + batch.index + ' / ' + batch.count;
         const transmit = item.file.size > chunkBytes ? sendLarge : sendSmall;
         const delays = [1000,2500,5000];
         for (let attempt = 0; ; attempt++) {
           try {
-            return await transmit(item,headers,label,progress);
+            item.usedReceipt = false;
+            const result = await transmit(item,headers,label,progress);
+            // A lost receipt may now finish a shorter queue without a new upload request.
+            if (item.usedReceipt && item.hadNext && !hasNext) abandonBatch();
+            return result;
           } catch (error) {
             if (activeUpload.signal.aborted) throw pausedError();
             if (attempt >= delays.length || ![0,408,409,429,502,503,504].includes(error.status)) throw error;
             progress((item.offset || 0) / (item.file.size || 1));
+            resetRate();
             el('progress-count').textContent = '等待重試 ' + (attempt + 1) + ' / ' + delays.length;
             await waitForRetry(delays[attempt]);
           }
@@ -1268,6 +1634,7 @@
         if (!files.length || !token) return;
         // The camera item is always its own batch, even when retried above a paused queue.
         const cameraOnly = !!files[0].camera;
+        const quickCapture = cameraOnly && files.length > 1;
         const count = cameraOnly ? 1 : files.length;
         const total = cameraOnly ? files[0].file.size : files.reduce((sum,item) => sum + item.file.size,0);
         let sent = 0;
@@ -1280,7 +1647,19 @@
         retry = false;
         message(el('transfer-message'));
         activeUpload = new AbortController();
+        resetRate();
         try {
+          if (abandoning) {
+            el('progress-count').textContent = '正在結束上一批…';
+            el('progress-file').textContent = '';
+            showProgress(0);
+            updateQueue();
+            await abandoning;
+            if (activeUpload.signal.aborted) throw pausedError();
+          }
+          // A quick capture reserves the queued files on the PC without sending them.
+          // Removing the last queued file must also release that reservation.
+          files.forEach(item => item.inBatch = true);
           while (completed < count) {
             const item = files[0];
             const file = item.file;
@@ -1293,8 +1672,11 @@
               if (keepAwake) requestScreen();
               else wakeStatus('未啟用螢幕常亮');
             }
-            const name = await sendFile(item, { total, sent, index:completed + 1, count }, fraction => {
-              showProgress(total ? (sent + file.size * fraction) / total : (completed + fraction) / count);
+            const name = await sendFile(item, { total, sent, index:completed + 1, count, quickCapture }, (fraction, rateOnly) => {
+              const done = sent + file.size * fraction;
+              sampleRate(done,total);
+              if (rateOnly) return;
+              showProgress(total ? done / total : (completed + fraction) / count);
               if (fraction >= 1) el('progress-count').textContent = '等待電腦確認收件';
             });
             const record = document.createElement('li');
@@ -1319,9 +1701,8 @@
         } catch (error) {
           retry = true;
           files[0]?.row.classList.remove('current');
-          if (error.status === 401) {
-            rememberToken('');
-            showLogin('需要重新連線', '配對已失效，剩餘 ' + files.length + ' 個項目已保留。請在此頁輸入新的連線碼，未完成的檔案需從頭傳送。', true);
+          if (error.status === 401 || !token) {
+            expirePairing();
           } else {
             const paused = error.name === 'AbortError';
             status.textContent = paused ? '已暫停' : '傳送中斷';
@@ -1335,6 +1716,7 @@
           }
         } finally {
           activeUpload = null;
+          resetRate();
           releaseScreen();
           summary.hidden = !receipt.childElementCount;
           el('summary-title').textContent = '電腦已儲存 ' + receipt.childElementCount + ' 個檔案';

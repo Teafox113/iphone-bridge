@@ -62,6 +62,10 @@ public sealed partial class Form1 : Form
     public Form1()
     {
         var saved = LoadSettings();
+        _options = saved.Options ?? new();
+        if (!Enum.IsDefined(_options.Layout)) _options = _options with { Layout = FolderLayout.Flat };
+        if (_options.Stop is not ("manual" or "batch" or "idle10" or "idle30"))
+            _options = _options with { Stop = "manual" };
         _theme = BridgeStyle.All.FirstOrDefault(t => t.Key == saved.Theme) ?? BridgeStyle.All[0];
         _destination = string.IsNullOrWhiteSpace(saved.ReceiveFolder) || !Path.IsPathFullyQualified(saved.ReceiveFolder)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Product)
@@ -86,6 +90,7 @@ public sealed partial class Form1 : Form
         BuildReceiver();
         BuildFolderAndFiles();
         BuildSharing();
+        BuildOptions();
         ApplyStyle();
         SelectNetwork();
         UpdateState();
@@ -98,6 +103,11 @@ public sealed partial class Form1 : Form
         _server.Shares.ActiveDownloadsChanged += count => OnUi(() =>
         {
             _downloads = count;
+            if (count != 1 || _downloadProgress?.Saved == true)
+            {
+                _downloadProgress = null;
+                _outgoingRate.Reset();
+            }
             KeepAwake(_uploads > 0 || count > 0);
             UpdateState();
         });
@@ -107,7 +117,11 @@ public sealed partial class Form1 : Form
         });
         _server.ActiveUploadsChanged += count => OnUi(() =>
         {
-            if (count > 0 && (Complete || _uploads > 1)) _progress = null;
+            if (count > 0 && (Complete || _uploads > 1 || count > 1))
+            {
+                _progress = null;
+                _incomingRate.Reset();
+            }
             _uploads = count;
             KeepAwake(count > 0 || _downloads > 0);
             _batchTimer.Stop();
@@ -118,6 +132,7 @@ public sealed partial class Form1 : Form
         {
             if (!Running) return;
             _progress = progress;
+            if (_uploads <= 1) _incomingRate.Record(progress);
             UpdateProgress();
         });
         _server.FileReceived += file => OnUi(() => AddFile(file));
@@ -133,6 +148,7 @@ public sealed partial class Form1 : Form
             if (_uploads == 0 && !Complete)
             {
                 _progress = null;
+                _incomingRate.Reset();
                 UpdateActivity();
             }
         };
@@ -276,12 +292,14 @@ public sealed partial class Form1 : Form
     {
         var t = _theme;
         SuspendLayout();
-        var oldFonts = _fonts.ToArray();
-        _fonts.Clear();
         Font Face(float size, bool bold = false, bool mono = false)
         {
-            var f = new Font(t.Pixel || mono ? "Consolas" : "Microsoft JhengHei UI", size,
-                bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
+            // WinForms can keep the original Font when a new instance compares equal.
+            // Hidden lists first create their handles on receipt, long after a theme change.
+            var family = t.Pixel || mono ? "Consolas" : "Microsoft JhengHei UI";
+            var cached = _fonts.FirstOrDefault(f => f.OriginalFontName == family && f.Size == size && f.Bold == bold);
+            if (cached != null) return cached;
+            var f = new Font(family, size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
             _fonts.Add(f);
             return f;
         }
@@ -315,7 +333,8 @@ public sealed partial class Form1 : Form
                 _ => regular
             };
         }
-        _tubeTitle.BackColor = _tubeDetail.BackColor = _percent.BackColor = t.Tint;
+        _tubeTitle.BackColor = _tubeDetail.BackColor = _percent.BackColor = _rate.BackColor = t.Tint;
+        _devices?.ApplyTheme(t);
         _percent.ForeColor = t.Accent;
         _files.BackColor = t.Panel;
         _files.ForeColor = t.Ink;
@@ -337,7 +356,6 @@ public sealed partial class Form1 : Form
         }
         _tips.SetToolTip(_skin, t.Name);
         _slot.Invalidate();
-        foreach (var f in oldFonts) f.Dispose();
         ResumeLayout(true);
         UpdateState();
         Invalidate(true);
@@ -358,9 +376,10 @@ public sealed partial class Form1 : Form
             void Place(Control c, int x, int y, int width, int height) =>
                 c.SetBounds(U(x), U(y), U(width), U(height));
             Place(_brand, 2, 16, 46, 46);
-            Place(_title, 59, 10, w - 150, 33);
-            Place(_subtitle, 60, 43, w - 65, 23);
-            Place(_help, w - 88, 12, 88, 32);
+            Place(_title, 59, 10, w - 157, 33);
+            Place(_subtitle, 60, 43, w - 158, 23);
+            Place(_optionsButton, w - 95, 8, 95, 34);
+            Place(_help, w - 95, 43, 95, 28);
             Place(_skin, 3, 78, 42, 38);
             for (int i = 0; i < _swatches.Count; i++) Place(_swatches[i], 46 + i * 45, 75, 43, 43);
             Place(_slot, 231, 80, 33, 33);
@@ -375,9 +394,10 @@ public sealed partial class Form1 : Form
             Place(_detail, pad, 46, inner, 23);
             Place(_switch, w - pad - 139, 10, 139, 38);
             Place(_tube, pad + 4, 78, 74, 80);
-            Place(_tubeTitle, pad + 85, 87, inner - 168, 27);
-            Place(_tubeDetail, pad + 85, 116, inner - 96, 26);
-            Place(_percent, w - pad - 83, 86, 72, 28);
+            Place(_tubeTitle, pad + 85, _rate.Text.Length > 0 ? 80 : 87, inner - 168, 26);
+            Place(_tubeDetail, pad + 85, _rate.Text.Length > 0 ? 105 : 116, inner - 96, 23);
+            Place(_rate, pad + 85, 129, inner - 96, 24);
+            Place(_percent, w - pad - 83, _rate.Text.Length > 0 ? 79 : 86, 72, 28);
             int x = pad + qrSize + (w < 444 ? 11 : 18);
             int right = w - pad - x;
             int line = qrTop + (qrSize - 144) / 2;
@@ -392,8 +412,10 @@ public sealed partial class Form1 : Form
             top += receiverHeight;
             Place(_notice, 2, top + 1, w - 4, 42);
             top += 45;
-            Place(_toPc, 0, top, (w - 8) / 2, 42);
-            Place(_toPhone, (w - 8) / 2 + 8, top, w - (w - 8) / 2 - 8, 42);
+            int column = (w - 12) / 3;
+            Place(_toPc, 0, top, column, 42);
+            Place(_toPhone, column + 6, top, column, 42);
+            Place(_deviceButton, 2 * column + 12, top, w - 2 * column - 12, 42);
             top += 52;
             var sectionTop = top;
             Place(_folder, 0, top, w, 96);
@@ -486,6 +508,7 @@ public sealed partial class Form1 : Form
         _showInFolder.Enabled = _files.SelectedIndex >= 0;
         _historyTitle.Text = _received == 0 ? "最近收到" : $"最近收到   ·   {_received}";
         UpdateSharing();
+        UpdateDevicesButton();
         UpdateActivity();
         if (!_noticeTimer.Enabled) ShowDefaultNotice();
         Arrange();
@@ -510,6 +533,7 @@ public sealed partial class Form1 : Form
         var running = Running;
         var progress = _progress;
         bool concurrent = _uploads > 1;
+        string rate = "";
         int? percent = null;
         if (!running)
         {
@@ -525,6 +549,12 @@ public sealed partial class Form1 : Form
         {
             _tubeTitle.Text = "手機正在下載";
             _tubeDetail.Text = $"正在提供 {_downloads} 個下載，請保持連線";
+            if (_downloads == 1 && _downloadProgress is { Total: > 0 } download)
+            {
+                percent = (int)Math.Clamp(100d * download.Received / download.Total.Value, 0, 100);
+                _tubeDetail.Text = download.Name;
+                rate = _outgoingRate.Describe();
+            }
         }
         else if (progress is null || (_sending && _uploads == 0))
         {
@@ -543,7 +573,13 @@ public sealed partial class Form1 : Form
             _tubeTitle.Text = Complete ? $"已收齊 {progress.Count} 個檔案" : progress.Saved
                 ? $"已收到 {progress.Index} / {progress.Count}" : $"正在接收 {progress.Index} / {progress.Count}";
             _tubeDetail.Text = progress.Name;
+            if (!Complete) rate = _incomingRate.Describe();
         }
+        _rate.Text = rate;
+        _rate.Visible = rate.Length > 0;
+        _tubeTitle.Top = U(rate.Length > 0 ? 80 : 87);
+        _tubeDetail.Top = U(rate.Length > 0 ? 105 : 116);
+        _percent.Top = U(rate.Length > 0 ? 79 : 86);
         _percent.Text = percent.HasValue ? $"{percent}%" : "";
         _tube.Display(_theme, running, percent, (_uploads > 0 && !concurrent && !Complete) || (_downloads > 0 && _uploads == 0));
         _tips.SetToolTip(_tubeDetail, _tubeDetail.Text);
@@ -554,8 +590,7 @@ public sealed partial class Form1 : Form
     {
         _notice.ForeColor = _theme.Muted;
         _notice.Text = _networkLost ? "原本的網路已中斷。確認網路後，請重新啟動接收。"
-            : Running ? "僅限可信任的私人網路。停止接收後，連線碼和配對會失效。"
-            : "手機免安裝 App。區網傳輸未加密，請使用可信任的私人 Wi-Fi。";
+            : SettingsSummary();
     }
 
     private void Notify(string text, bool error = false)
@@ -583,8 +618,9 @@ public sealed partial class Form1 : Form
             "2. 確認收件資料夾，開啟接收。用手機相機掃碼即可配對，也可以點 QR Code 放大。\n\n" +
             "3. 手機選檔傳送或直接拍照。大檔中斷後，可在 30 分鐘內回到原分頁繼續，請保持電腦端接收開啟。\n\n" +
             "4. 電腦按「傳到手機」後選檔或拖入檔案。在手機按「從電腦接收」下載。本次配對的所有手機都能下載分享中的檔案。\n\n" +
-            "掃碼後無法連線？\n請確認使用相同的區域網路，避開訪客網路。若有多張網卡，可停止接收後切換網路。Windows 防火牆若有提示，僅允許私人網路。\n\n" +
-            "接收期間使用未加密的 HTTP。請勿分享 QR Code 或連線碼，用完請關閉接收。",
+            "5. 在「裝置與訊息」選擇手機，傳送文字、網址或解除該台配對。停止接收時，所有對話和配對都會清除。\n\n" +
+            "「傳輸設定」可以調整收件分類、自動停收及加密方式。預設 HTTP 未加密，請限用可信任的私人網路。HTTPS 需手機信任的伺服器憑證。\n\n" +
+            "掃碼後無法連線？\n請避開訪客網路。若有多張網卡，可停止接收後切換網路。防火牆僅允許私人網路。請勿外流 QR Code 或連線碼。",
             "如何用 Wi-Fi 傳檔", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -682,7 +718,11 @@ public sealed partial class Form1 : Form
     private async Task ToggleAsync(bool networkLost = false)
     {
         if (_busy || _closing) return;
-        if (!networkLost && HasTransfers && !ConfirmStop()) return;
+        if (_autoStopping)
+        {
+            if (!Running || HasTransfers || !_server.TryBeginAutoStop(_options.Stop == "batch", IdleLimit())) return;
+        }
+        else if (!networkLost && HasTransfers && !ConfirmStop()) return;
         _busy = true;
         _noticeTimer.Stop();
         UpdateState();
@@ -692,9 +732,11 @@ public sealed partial class Form1 : Form
             {
                 ClearSession();
                 await _server.StopAsync();
+                _tls?.Dispose();
+                _tls = null;
                 RefreshSharedFiles();
                 SelectNetwork();
-                if (!networkLost) Notify("已停止接收，所有配對都已失效。");
+                if (!networkLost) Notify(_autoStopping ? "已依設定自動停收，所有配對都已失效。" : "已停止接收，所有配對都已失效。");
             }
             else if (!networkLost)
             {
@@ -706,9 +748,11 @@ public sealed partial class Form1 : Form
                     return;
                 }
                 _networkLost = false;
+                if (!EnsureCertificate()) return;
                 _pairingCode = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8");
-                var urls = await _server.StartAsync(_destination, _pairingCode, [_chosen.Address], _theme.Key);
+                var urls = await _server.StartAsync(_destination, _pairingCode, [_chosen.Address], _theme.Key, _options.Layout, _tls);
                 _url = urls.Single();
+                _serviceTimer.Start();
                 RenderQr();
                 _scroll.AutoScrollPosition = Point.Empty;
             }
@@ -717,8 +761,11 @@ public sealed partial class Form1 : Form
         {
             ClearSession();
             try { await _server.StopAsync(); } catch (Exception) { /* Report the original error. */ }
+            _tls?.Dispose();
+            _tls = null;
             var advice = ex is UnauthorizedAccessException or DirectoryNotFoundException
-                ? "請選擇能寫入的收件資料夾。" : "請確認 Wi-Fi、收件資料夾與私人網路防火牆設定。";
+                ? "請確認收件資料夾與憑證檔案的權限。" : _options.Encrypted ? "無法啟用 HTTPS，請確認憑證、主機名稱與網路設定。"
+                : "請確認 Wi-Fi、收件資料夾與私人網路防火牆設定。";
             MessageBox.Show(this, advice + "\n\n" + ex.Message, "無法切換接收狀態", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
@@ -735,6 +782,12 @@ public sealed partial class Form1 : Form
 
     private void ClearSession()
     {
+        _serviceTimer.Stop();
+        _devices?.Close();
+        _hasNewText = false;
+        _incomingRate.Reset();
+        _outgoingRate.Reset();
+        _downloadProgress = null;
         KeepAwake(false);
         _pairingCode = _url = "";
         _uploads = _downloads = _sessions = 0;
@@ -882,7 +935,7 @@ public sealed partial class Form1 : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
             var temporary = SettingsPath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new UserSettings(_destination, _theme.Key)));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new UserSettings(_destination, _theme.Key, _options)));
             File.Move(temporary, SettingsPath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -919,6 +972,8 @@ public sealed partial class Form1 : Form
             NetworkChange.NetworkAddressChanged -= AddressChanged;
             _batchTimer.Dispose();
             _networkTimer.Dispose();
+            _serviceTimer.Dispose();
+            _tls?.Dispose();
             _noticeTimer.Dispose();
             _networkMenu.Dispose();
             _tips.Dispose();
@@ -930,5 +985,5 @@ public sealed partial class Form1 : Form
     }
 
     private sealed record NetworkChoice(string Id, string Name, IPAddress Address, bool Wireless, bool Gateway);
-    private sealed record UserSettings(string? ReceiveFolder, string? Theme);
+    private sealed record UserSettings(string? ReceiveFolder, string? Theme, TransferOptions? Options = null);
 }

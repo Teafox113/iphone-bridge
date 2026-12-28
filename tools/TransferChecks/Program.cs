@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using IPhoneBridge.Windows;
 using System.Security.Cryptography;
+using static FeatureChecks;
 
 var server = new LocalTransferServer();
 var root = Directory.CreateTempSubdirectory("BridgeChecks-").FullName;
@@ -13,11 +14,6 @@ var saved = new List<ReceivedFile>();
 TransferProgress? last = null;
 server.FileReceived += f => saved.Add(f);
 server.UploadProgress += p => last = p;
-void Check(bool ok, string title)
-{
-    if (!ok) throw new Exception(title);
-    Console.WriteLine("OK  " + title);
-}
 static async Task<JsonElement> Json(HttpResponseMessage response)
 {
     if (!response.IsSuccessStatusCode) throw new Exception(response.StatusCode + " " + await response.Content.ReadAsStringAsync());
@@ -36,6 +32,8 @@ try
     var page = await http.GetStringAsync("/");
     Check(page.Contains("iPhone Bridge"), "Kestrel starts and serves the embedded page");
     Check(page.Contains("capture=\"environment\"") && page.Contains("/api/resume") && page.Contains("/api/download"), "Embedded mobile UI contains capture, resume and download");
+    Check(page.Contains("/api/messages") && page.Contains("id=\"speed\"") && page.Contains("/api/batch"),
+        "Embedded mobile UI includes conversations, rate estimates and batch controls");
     Check((await http.GetAsync("/api/shares")).StatusCode == HttpStatusCode.Unauthorized, "Pairing required before listing files");
     var auth = await Json(await http.PostAsJsonAsync("/api/connect", new {code = pairingCode}));
     var token = auth.GetProperty("token").GetString()!;
@@ -147,8 +145,13 @@ try
     }
     Check((await Download("")).StatusCode == HttpStatusCode.Unauthorized, "Missing download session rejected");
     http.DefaultRequestHeaders.Remove("X-Session-Key");
+    var streamed = new TaskCompletionSource<TransferProgress>(TaskCreationOptions.RunContinuationsAsynchronously);
+    server.DownloadProgress += progress => { if (progress.Saved) streamed.TrySetResult(progress); };
     using var download = await Download(token);
     Check(download.IsSuccessStatusCode && download.Content.Headers.ContentDisposition?.FileNameStar == selection.Name && (await download.Content.ReadAsByteArrayAsync()).SequenceEqual(video), "POST download streams original bytes and Unicode name");
+    var finalDownload = await streamed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(finalDownload.Name == selection.Name && finalDownload.Total == video.Length &&
+        finalDownload.Received == video.Length, "Download progress reaches the expected file length");
     server.Shares.Remove(selection.Id);
     Check((await Download(token)).StatusCode == HttpStatusCode.NotFound && File.Exists(local), "Revoked share retains source file");
     http.DefaultRequestHeaders.Add("X-Session-Key", token);
@@ -159,6 +162,8 @@ try
     server.Shares.Add(local);
     await server.StopAsync();
     Check(!server.IsRunning && server.Shares.Snapshot().Count == 0 && !Directory.EnumerateFiles(inbox, "*.part").Any(), "Stop clears all shares and staging files");
+    await FeatureChecks.Run(root);
+    await DeviceChecks.Run(root);
 }
 finally
 {

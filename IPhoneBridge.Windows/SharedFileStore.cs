@@ -13,12 +13,21 @@ public sealed class SharedFileStore
     private const int MaxShares = 50;
     private const int MaxDownloads = 4;
     private const string SessionExpired = "配對已失效，請重新掃描電腦上的 QR Code。";
-    private readonly object _gate = new();
+    private readonly object _gate;
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private int _activeDownloads;
     private int _generation;
 
     public event Action<int>? ActiveDownloadsChanged;
+    public event Action<TransferProgress>? DownloadProgress;
+    internal Func<bool>? AcceptAddition { get; init; }
+    internal int ActiveDownloads => Volatile.Read(ref _activeDownloads);
+
+    public SharedFileStore() : this(new object()) { }
+
+    // Use the server admission lock for brief metadata updates. No file I/O, cancellation
+    // callbacks or network writes take place while holding it.
+    internal SharedFileStore(object gate) => _gate = gate;
 
     // The store owns one reference. Each download owns another until its last
     // async read finishes, including when the user stops sharing midway through.
@@ -82,6 +91,7 @@ public sealed class SharedFileStore
                 {
                     if (generation != _generation) throw new InvalidOperationException("本次分享已結束。");
                     if (FindExisting(fullPath) is { } existing) return existing;
+                    if (AcceptAddition?.Invoke() == false) throw new InvalidOperationException("接收服務正在停止。");
                     _entries.Add(item.Id, new Entry(fullPath, handle, item, modified));
                     handle = null; // Ownership transferred to the store.
                     return item;
@@ -136,7 +146,8 @@ public sealed class SharedFileStore
         foreach (var entry in removed) entry.Retire();
     }
 
-    public void Map(WebApplication app, Func<HttpContext, CancellationToken?> getSession)
+    public void Map(WebApplication app, Func<HttpContext, CancellationToken?> getSession,
+        Action<CancellationToken, bool>? trackDownload = null)
     {
         app.MapGet("/api/shares", (HttpContext context) =>
         {
@@ -144,10 +155,11 @@ public sealed class SharedFileStore
                 return Results.Json(new { error = SessionExpired }, statusCode: StatusCodes.Status401Unauthorized);
             return Results.Ok(new { files = Snapshot() });
         });
-        app.MapPost("/api/download", (HttpContext context) => DownloadAsync(context, getSession));
+        app.MapPost("/api/download", (HttpContext context) => DownloadAsync(context, getSession, trackDownload));
     }
 
-    private async Task DownloadAsync(HttpContext context, Func<HttpContext, CancellationToken?> getSession)
+    private async Task DownloadAsync(HttpContext context, Func<HttpContext, CancellationToken?> getSession,
+        Action<CancellationToken, bool>? trackDownload)
     {
         var request = context.Request;
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var type) ||
@@ -206,6 +218,7 @@ public sealed class SharedFileStore
 
         try
         {
+            trackDownload?.Invoke(revoked, true);
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, revoked, entry.Stop.Token);
             var cancellation = stop.Token;
             cancellation.ThrowIfCancellationRequested();
@@ -225,6 +238,9 @@ public sealed class SharedFileStore
             // Explicit offsets allow several devices to read the same pinned
             // file concurrently without sharing a mutable stream position.
             var buffer = new byte[65536];
+            var progress = new TransferProgress(item.Name, 0, item.Size, 1, 1, false);
+            DownloadProgress?.Invoke(progress);
+            long nextUpdate = Environment.TickCount64 + 150;
             for (long offset = 0; offset < item.Size;)
             {
                 var chunk = buffer.AsMemory(0, (int)Math.Min(buffer.Length, item.Size - offset));
@@ -233,8 +249,15 @@ public sealed class SharedFileStore
                 cancellation.ThrowIfCancellationRequested();
                 await context.Response.Body.WriteAsync(chunk[..read], cancellation);
                 offset += read;
+                if (Environment.TickCount64 >= nextUpdate)
+                {
+                    DownloadProgress?.Invoke(progress with { Received = offset });
+                    nextUpdate = Environment.TickCount64 + 150;
+                }
             }
             await context.Response.Body.FlushAsync(cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            DownloadProgress?.Invoke(progress with { Received = item.Size, Saved = true });
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException)
         {
@@ -251,6 +274,7 @@ public sealed class SharedFileStore
         }
         finally
         {
+            trackDownload?.Invoke(revoked, false);
             entry.Release();
             lock (_gate)
             {

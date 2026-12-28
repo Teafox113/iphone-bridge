@@ -17,3 +17,7 @@ packaging/IPhoneBridge.Setup/bin/
 packaging/IPhoneBridge.Setup/obj/
 tools/TransferChecks/bin/
 tools/TransferChecks/obj/
+*.pfx
+*.p12
+*.key
+*.pem

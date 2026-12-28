@@ -127,11 +127,11 @@ public sealed partial class LocalTransferServer
             }
         }
 
-        public void FinishPart(string id, string name, long size)
+        public void FinishPart(string id, string path, long size)
         {
             lock (_pending)
             {
-                Remember(id, name, size);
+                Remember(id, path, size);
                 RemovePart(id, saved: true);
             }
         }
@@ -183,7 +183,11 @@ public sealed partial class LocalTransferServer
             return Error(400, "請重新選取要傳送的檔案。");
         if (info.Size > MaxResumeBytes) return Error(413, "單一檔案不可超過 64 GiB。");
         if (session.CheckTransfer(id, folder, reserve: true, chunk: true) is { } response) return response;
-        try { return session.BeginOrResume(id, folder, info); }
+        try
+        {
+            MarkActivity();
+            return session.BeginOrResume(id, folder, info);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Failed(500, "無法建立暫存檔，請檢查收件資料夾的權限和剩餘空間。");
@@ -197,6 +201,7 @@ public sealed partial class LocalTransferServer
         if (session is null) return Error(401, SessionExpired);
         var id = context.Request.Headers[TransferHeader].ToString();
         if (id.Length != 32 || !id.All(char.IsAsciiHexDigitLower)) return Error(400, "傳送識別碼格式不正確。");
+        MarkActivity();
         return session.CancelPart(id);
     }
 
@@ -217,6 +222,7 @@ public sealed partial class LocalTransferServer
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, part.Discard.Token);
         var token = linked.Token;
         var progress = ReadBatchProgress(request.Headers, part.SafeName, size);
+        if (progress.Count > 1 || request.Headers["X-Quick-Capture"] == "1") StartBatchFile(session);
         void Report(long done)
         {
             if (Environment.TickCount64 < part.NextProgress) return;
@@ -249,17 +255,19 @@ public sealed partial class LocalTransferServer
 
             // Only a fully written, closed file may become visible under its final name.
             await part.Output.DisposeAsync();
-            var path = MoveWithoutOverwrite(part.Path, folder, part.SafeName, token);
+            var receivedAt = DateTime.Now;
+            var path = SaveToInbox(part.Path, folder, part.SafeName, receivedAt, token);
             part.Offset = size;
             var savedName = Path.GetFileName(path);
-            session.FinishPart(id, savedName, size);
+            session.FinishPart(id, path, size);
+            CompleteBatchFile(session, request.Headers, progress);
             UploadProgress?.Invoke(progress with
             {
                 Name = savedName,
                 Received = progress.Received + size,
                 Saved = true,
             });
-            FileReceived?.Invoke(new ReceivedFile(savedName, FormatSize(size), DateTime.Now, FilePath: path));
+            FileReceived?.Invoke(new ReceivedFile(savedName, FormatSize(size), receivedAt, FilePath: path));
             return Results.Ok(new { name = savedName, size, offset = size, complete = true });
         }
         catch (Exception ex) when (part.Discard.IsCancellationRequested && (ex is IOException or OperationCanceledException))

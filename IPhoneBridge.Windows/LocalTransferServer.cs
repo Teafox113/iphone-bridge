@@ -42,7 +42,7 @@ public sealed partial class LocalTransferServer
     public event Action<TransferProgress>? UploadProgress;
     public event Action<int>? ConnectedDevicesChanged;
     public event Action<string>? TransferFailed;
-    public SharedFileStore Shares { get; } = new();
+    public SharedFileStore Shares { get; }
     public bool IsRunning => _app is not null;
 
     public void SetTheme(string theme)
@@ -50,7 +50,8 @@ public sealed partial class LocalTransferServer
         _theme = theme is "clean" or "studio" or "warm" or "gba" ? theme : "clean";
     }
 
-    public async Task<IReadOnlyList<string>> StartAsync(string destination, string pairingCode, IReadOnlyList<IPAddress> addresses, string theme)
+    public async Task<IReadOnlyList<string>> StartAsync(string destination, string pairingCode,
+        IReadOnlyList<IPAddress> addresses, string theme, FolderLayout layout = FolderLayout.Flat, BridgeTls? tls = null)
     {
         await _lifecycle.WaitAsync();
         try
@@ -60,11 +61,15 @@ public sealed partial class LocalTransferServer
             if (pairingCode.Length != 8 || !pairingCode.All(char.IsAsciiDigit))
                 throw new ArgumentException("連線碼須為 8 位數字。", nameof(pairingCode));
 
-            var folder = Directory.CreateDirectory(Path.GetFullPath(destination)).FullName;
+            tls?.Validate(addresses.Count == 1 ? addresses[0] : null);
+            var folder = Path.TrimEndingDirectorySeparator(Directory.CreateDirectory(Path.GetFullPath(destination)).FullName);
+            _layout = layout;
             SetTheme(theme);
             var mobilePage = ReadMobilePage();
             var port = FindAvailablePort();
-            var urls = addresses.Select(address => $"http://{address}:{port}/").ToArray();
+            var scheme = tls is null ? "http" : "https";
+            var urls = tls is null ? addresses.Select(address => $"http://{address}:{port}/").ToArray()
+                                   : new[] { $"https://{tls.Host}:{port}/" };
 
             // Do not load appsettings.json or additional listening endpoints from the EXE's directory.
             var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
@@ -74,12 +79,18 @@ public sealed partial class LocalTransferServer
                 EnvironmentName = "Production",
             });
             builder.Services.AddRoutingCore();
-            builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
+            builder.WebHost.UseKestrelCore();
+            if (tls is not null) builder.WebHost.UseKestrelHttpsConfiguration();
+            builder.WebHost.ConfigureKestrel(options =>
             {
                 options.AddServerHeader = false;
                 options.Limits.MaxRequestBodySize = 4096; // Raised only for authenticated uploads.
                 options.Limits.MaxConcurrentConnections = 64;
-                foreach (var address in addresses) options.Listen(address, port);
+                foreach (var address in addresses)
+                    options.Listen(address, port, listen =>
+                    {
+                        if (tls is not null) listen.UseHttps(tls.Certificate);
+                    });
             });
 
             var app = builder.Build();
@@ -96,25 +107,48 @@ public sealed partial class LocalTransferServer
                         "form-action 'self'; frame-src 'self'; connect-src 'self'; img-src 'self' blob: data:; " +
                         "style-src 'unsafe-inline'; script-src 'unsafe-inline'";
 
-                    // The pairing URL always uses the exact LAN address that accepted this request.
-                    var authority = $"{context.Connection.LocalIpAddress}:{context.Connection.LocalPort}";
+                    // HTTPS uses the configured certificate name. HTTP uses the local LAN interface.
+                    var authority = $"{tls?.Host ?? context.Connection.LocalIpAddress?.ToString()}:{port}";
                     var origin = context.Request.Headers.Origin;
-                    if (context.Request.Host.Value != authority ||
-                        (origin.Count != 0 && origin.ToString() != $"http://{authority}"))
+                    if (context.Request.Scheme != scheme ||
+                        !authority.Equals(context.Request.Host.Value, StringComparison.OrdinalIgnoreCase) ||
+                        (origin.Count != 0 && !origin.ToString().Equals($"{scheme}://{authority}", StringComparison.OrdinalIgnoreCase)))
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
                         return;
                     }
-                    await next();
+                    // Reserve the entire write request, including authentication and form parsing.
+                    // Polling never holds an auto-stop reservation or extends the idle timer.
+                    var write = HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method);
+                    lock (_gate)
+                    {
+                        if (_stopping || _app != app)
+                        {
+                            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                            return;
+                        }
+                        if (write) _inFlightWrites++;
+                    }
+                    try { await next(); }
+                    finally
+                    {
+                        if (write)
+                        {
+                            lock (_gate) _inFlightWrites--;
+                        }
+                    }
                 });
 
                 IResult Page() => Results.Content(mobilePage, "text/html; charset=utf-8");
                 app.MapGet("/", Page);
                 app.MapGet("/index.html", Page);
                 app.MapPost("/api/connect", (Func<HttpContext, Task<IResult>>)(context => ConnectAsync(context, pairingCode)));
-                app.MapGet("/api/status", (HttpContext context) => GetSession(context) is not null
-                    ? Results.Ok(new { computer = Environment.MachineName, theme = _theme })
+                app.MapGet("/api/status", (HttpContext context) => GetSession(context) is { } session
+                    ? Results.Ok(new { computer = Environment.MachineName, theme = _theme, autoStop = AutoStop, device = session.Name })
                     : Error(StatusCodes.Status401Unauthorized, SessionExpired));
+                app.MapGet("/api/messages", ReadMessages);
+                app.MapPost("/api/messages", (Func<HttpContext, Task<IResult>>)PostMessageAsync);
+                app.MapDelete("/api/batch", AbandonBatch);
                 app.MapGet("/api/receipt", (HttpContext context) =>
                 {
                     var session = GetSession(context);
@@ -127,11 +161,18 @@ public sealed partial class LocalTransferServer
                 app.MapPost("/api/resume", (Func<HttpContext, Task<IResult>>)(context => ResumeAsync(context, folder)));
                 app.MapPost("/api/chunk", (Func<HttpContext, Task<IResult>>)(context => UploadAsync(context, folder, chunk: true)));
                 app.MapDelete("/api/resume", CancelResume);
-                Shares.Map(app, context => GetSession(context)?.Revoked);
+                Shares.Map(app, context => GetSession(context)?.Revoked, TrackDownload);
 
                 await app.StartAsync();
                 _partialSweep = new System.Threading.Timer(SweepExpired, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
-                _app = app;
+                lock (_gate)
+                {
+                    _deviceNumber = 0;
+                    _batchCompleted = false;
+                    _stopping = false;
+                    MarkActivity();
+                    _app = app;
+                }
                 return urls;
             }
             catch
@@ -157,20 +198,26 @@ public sealed partial class LocalTransferServer
         try
         {
             var app = _app;
-            Shares.Clear();
-            if (app is null) return;
+            if (app is null)
+            {
+                Shares.Clear();
+                return;
+            }
             _partialSweep?.Dispose();
             _partialSweep = null;
             Session[] sessions;
             lock (_gate)
             {
+                _stopping = true;
                 _app = null;
                 sessions = _sessions.Values.ToArray();
                 _sessions.Clear();
                 _attempts.Clear();
             }
+            Shares.Clear();
             foreach (var session in sessions) session.Revoke();
             ConnectedDevicesChanged?.Invoke(0);
+            MessagesChanged?.Invoke();
             try { await app.StopAsync(); }
             finally { await app.DisposeAsync(); }
         }
@@ -203,18 +250,22 @@ public sealed partial class LocalTransferServer
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         Session? previous;
+        Session current;
         lock (_gate)
         {
-            if (!IsRunning) return Error(StatusCodes.Status503ServiceUnavailable, "電腦已停止接收。");
+            if (!IsRunning || _stopping) return Error(StatusCodes.Status503ServiceUnavailable, "電腦已停止接收。");
             _attempts.Remove(ip);
             _sessions.Remove(context.Request.Headers[SessionHeader].ToString(), out previous);
             if (_sessions.Count >= MaxSessions)
                 return Error(StatusCodes.Status429TooManyRequests, "配對已滿，請在電腦上停止接收後重新啟動。");
-            _sessions.Add(token, new Session(this));
+            current = new Session(this, DeviceName(context.Request.Headers.UserAgent.ToString(), ++_deviceNumber));
+            _sessions.Add(token, current);
+            MarkActivity();
             ConnectedDevicesChanged?.Invoke(_sessions.Count);
         }
         previous?.Revoke();
-        return Results.Ok(new { token, computer = Environment.MachineName, theme = _theme });
+        if (previous is not null) MessagesChanged?.Invoke();
+        return Results.Ok(new { token, computer = Environment.MachineName, theme = _theme, autoStop = AutoStop, device = current.Name });
     }
 
     private bool IsRateLimited(string ip)
@@ -238,7 +289,11 @@ public sealed partial class LocalTransferServer
     private Session? GetSession(HttpContext context)
     {
         lock (_gate)
-            return _sessions.GetValueOrDefault(context.Request.Headers[SessionHeader].ToString());
+        {
+            var session = _sessions.GetValueOrDefault(context.Request.Headers[SessionHeader].ToString());
+            if (session is not null) session.LastSeen = DateTime.Now;
+            return session;
+        }
     }
 
     private IResult Disconnect(HttpContext context)
@@ -251,6 +306,7 @@ public sealed partial class LocalTransferServer
             ConnectedDevicesChanged?.Invoke(_sessions.Count);
         }
         session.Revoke();
+        MessagesChanged?.Invoke();
         return Results.NoContent();
     }
 
@@ -258,10 +314,11 @@ public sealed partial class LocalTransferServer
     {
         private readonly CancellationTokenSource _stop = new();
         private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
-        private readonly List<(string Id, string Name, long Size)> _receipts = new();
+        private readonly List<(string Id, string Path, long Size)> _receipts = new();
         public CancellationToken Revoked { get; }
-        public Session(LocalTransferServer owner)
+        public Session(LocalTransferServer owner, string name)
         {
+            Name = name;
             _owner = owner;
             Revoked = _stop.Token;
         }
@@ -288,10 +345,13 @@ public sealed partial class LocalTransferServer
                 if (index >= 0)
                 {
                     var receipt = _receipts[index];
-                    if (File.Exists(Path.Combine(folder, receipt.Name)))
+                    if (ReceiptExists(folder, receipt.Path, receipt.Size))
+                    {
+                        var name = Path.GetFileName(receipt.Path);
                         return chunk
-                            ? Results.Ok(new { name = receipt.Name, size = receipt.Size, offset = receipt.Size, complete = true })
-                            : Results.Ok(new { name = receipt.Name, size = receipt.Size });
+                            ? Results.Ok(new { name, size = receipt.Size, offset = receipt.Size, complete = true })
+                            : Results.Ok(new { name, size = receipt.Size });
+                    }
                     _receipts.RemoveAt(index);
                 }
                 if (reserve) _pending.Add(id);
@@ -299,13 +359,13 @@ public sealed partial class LocalTransferServer
             }
         }
 
-        public void Remember(string id, string name, long size)
+        public void Remember(string id, string path, long size)
         {
             if (id.Length == 0) return;
             lock (_pending)
             {
                 if (_receipts.Count == 128) _receipts.RemoveAt(0);
-                _receipts.Add((id, name, size));
+                _receipts.Add((id, path, size));
             }
         }
     }
@@ -320,15 +380,21 @@ public sealed partial class LocalTransferServer
         if (session.CheckTransfer(id, folder, reserve: true, chunk) is { } response) return response;
         var revoked = session.Revoked;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, revoked);
+        bool accepted;
         lock (_gate)
         {
-            if (_activeUploads >= MaxUploads)
+            accepted = _activeUploads < MaxUploads;
+            if (accepted)
             {
-                session.Release(id);
-                return Error(StatusCodes.Status429TooManyRequests, "電腦正在接收其他檔案，請稍後重試。");
+                _activeUploads++;
+                TrackTransfer(session, started: true);
+                ActiveUploadsChanged?.Invoke(_activeUploads);
             }
-            _activeUploads++;
-            ActiveUploadsChanged?.Invoke(_activeUploads);
+        }
+        if (!accepted)
+        {
+            session.Release(id);
+            return Error(StatusCodes.Status429TooManyRequests, "電腦正在接收其他檔案，請稍後重試。");
         }
 
         try
@@ -369,6 +435,7 @@ public sealed partial class LocalTransferServer
             lock (_gate)
             {
                 _activeUploads--;
+                TrackTransfer(session, started: false);
                 ActiveUploadsChanged?.Invoke(_activeUploads);
             }
         }
@@ -395,6 +462,8 @@ public sealed partial class LocalTransferServer
         if (expected > MaxFileBytes || request.ContentLength > MaxRequestBytes)
             return Failed(StatusCodes.Status413PayloadTooLarge, FileTooLarge);
 
+        // The first body read can be interrupted by Pause before we even see the multipart name.
+        if (request.Headers.ContainsKey("X-Batch-Count")) StartBatchFile(session);
         var reader = new MultipartReader(boundary, request.Body);
         var section = await reader.ReadNextSectionAsync(cancellation);
         if (section is null || section.AsFileSection() is not { Name: "file" } file) return Failed(400, InvalidUpload);
@@ -433,10 +502,12 @@ public sealed partial class LocalTransferServer
             }
 
             cancellation.ThrowIfCancellationRequested();
-            var path = MoveWithoutOverwrite(temporaryPath, folder, safeName, cancellation);
+            var receivedAt = DateTime.Now;
+            var path = SaveToInbox(temporaryPath, folder, safeName, receivedAt, cancellation);
             pending = false;
             var savedName = Path.GetFileName(path);
-            session.Remember(id, savedName, received);
+            session.Remember(id, path, received);
+            CompleteBatchFile(session, request.Headers, progress);
             UploadProgress?.Invoke(progress with
             {
                 Name = savedName,
@@ -444,7 +515,7 @@ public sealed partial class LocalTransferServer
                 Total = progress.Total ?? received,
                 Saved = true,
             });
-            FileReceived?.Invoke(new ReceivedFile(savedName, FormatSize(received), DateTime.Now, FilePath: path));
+            FileReceived?.Invoke(new ReceivedFile(savedName, FormatSize(received), receivedAt, FilePath: path));
             return Results.Ok(new { name = savedName, size = received });
         }
         finally
