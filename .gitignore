@@ -15,3 +15,5 @@ IPhoneBridge.Windows/.vs/
 IPhoneBridge.Windows/*.user
 packaging/IPhoneBridge.Setup/bin/
 packaging/IPhoneBridge.Setup/obj/
+tools/TransferChecks/bin/
+tools/TransferChecks/obj/

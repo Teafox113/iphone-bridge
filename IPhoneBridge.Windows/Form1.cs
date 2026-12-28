@@ -1,597 +1,879 @@
-using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using QRCoder;
 
 namespace IPhoneBridge.Windows;
 
-public sealed class Form1 : Form
+public sealed partial class Form1 : Form
 {
-    private readonly LocalTransferServer _server = new();
-    private readonly FlowLayoutPanel _root = new();
-    private readonly TextBox _folderBox = new();
-    private readonly TextBox _addressBox = new();
-    private readonly TextBox _codeBox = new();
-    private readonly PictureBox _qrPreview = new();
-    private readonly Label _qrPlaceholder = new();
-    private readonly Label _statusLabel = new();
-    private readonly MatrixRainView _transferView = new();
-    private readonly Label _transferHeading = new();
-    private readonly Label _transferDetail = new();
-    private readonly Label _networkHint = new();
-    private readonly ReceiverToggleSwitch _receiverToggle = new();
-    private readonly Button _chooseFolderButton = new();
-    private readonly Button _openFolderButton = new();
-    private readonly Button _copyAddressButton = new();
-    private readonly ListBox _activityList = new();
-    private readonly List<string?> _activityFilePaths = new();
-    private readonly Dictionary<string, Button> _themeButtons = new();
-    private readonly ToolTip _themeToolTip = new();
-    private readonly Panel _futureGameSlot = new();
-    private string _pairingCode = string.Empty;
-    private string _selectedTheme = "clean";
-    private bool _syncingReceiverToggle;
-
-    private static readonly IReadOnlyDictionary<string, ThemePalette> Palettes = new Dictionary<string, ThemePalette>
-    {
-        ["clean"] = new(Color.FromArgb(241, 244, 249), Color.White, Color.FromArgb(28, 41, 65), Color.FromArgb(126, 137, 157), Color.FromArgb(233, 237, 243), Color.FromArgb(248, 250, 253), Color.FromArgb(53, 108, 246)),
-        ["studio"] = new(Color.FromArgb(16, 21, 28), Color.FromArgb(20, 27, 35), Color.FromArgb(241, 244, 246), Color.FromArgb(157, 169, 183), Color.FromArgb(40, 49, 59), Color.FromArgb(23, 31, 40), Color.FromArgb(89, 217, 191)),
-        ["warm"] = new(Color.FromArgb(248, 246, 241), Color.FromArgb(255, 254, 250), Color.FromArgb(38, 55, 46), Color.FromArgb(120, 129, 119), Color.FromArgb(230, 228, 220), Color.FromArgb(244, 241, 233), Color.FromArgb(84, 123, 85)),
-        ["gba"] = new(Color.FromArgb(168, 185, 149), Color.FromArgb(185, 200, 162), Color.FromArgb(32, 44, 37), Color.FromArgb(80, 97, 73), Color.FromArgb(113, 130, 105), Color.FromArgb(174, 192, 154), Color.FromArgb(77, 93, 71)),
-    };
-
+    private const string Product = "iPhone Bridge";
     private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "floofyfox", "Phone Bridge", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "floofyfox", "Phone Bridge", "settings.json");
+    private readonly LocalTransferServer _server = new();
+    private readonly Panel _scroll = new() { Dock = DockStyle.Fill, AutoScroll = true };
+    private readonly Panel _page = new();
+    private readonly ToolTip _tips = new() { ShowAlways = true, AutoPopDelay = 10000 };
+    private readonly ContextMenuStrip _networkMenu = new();
+    private readonly List<BridgeButton> _swatches = [];
+    private readonly List<BridgeButton> _buttons = [];
+    private readonly List<Label> _labels = [];
+    private readonly List<Font> _fonts = [];
+    private readonly BridgePanel _receiver = new(), _folder = new(), _history = new();
+    private readonly PictureBox _brand = new() { SizeMode = PictureBoxSizeMode.Zoom, TabStop = false };
+    private readonly Panel _slot = new();
+    private readonly TransferTube _tube = new();
+    private readonly PictureBox _qr = new() { SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.White };
+    private readonly ListBox _files = new()
+    {
+        BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed,
+        AccessibleName = "最近收到的檔案", AccessibleDescription = "雙擊檔案或按 Enter 開啟，按 Ctrl + Enter 在資料夾中顯示。"
+    };
+    private readonly System.Windows.Forms.Timer _noticeTimer = new() { Interval = 4200 };
+    private readonly System.Windows.Forms.Timer _batchTimer = new() { Interval = 1800 };
+    private readonly System.Windows.Forms.Timer _networkTimer = new() { Interval = 1200 };
+    private Label _title = null!, _subtitle = null!, _skin = null!, _status = null!, _heading = null!, _detail = null!,
+        _tubeTitle = null!, _tubeDetail = null!, _percent = null!, _address = null!, _code = null!, _manual = null!,
+        _path = null!, _folderTitle = null!, _historyTitle = null!, _empty = null!, _footer = null!, _notice = null!;
+    private BridgeButton _switch = null!, _help = null!, _network = null!, _choose = null!, _open = null!,
+        _copy = null!, _copyCode = null!, _showInFolder = null!;
+    private BridgeStyle _theme;
+    private NetworkChoice? _chosen;
+    private string _destination;
+    private string _pairingCode = "";
+    private string _url = "";
+    private TransferProgress? _progress;
+    private int _uploads, _sessions, _received, _downloads;
+    private bool _showQr = true;
+    private bool QrVisible => Running && (_showQr || _sessions == 0);
+    private bool HasTransfers => _uploads > 0 || _downloads > 0 || _server.PendingTransfers > 0;
+    private bool _busy, _closing, _canClose, _arranging, _networkLost;
+    private bool _keepSystemAwake;
+    private int _lastDpi;
+    private int U(int logical) => LogicalToDeviceUnits(logical);
+    private bool Running => _server.IsRunning && _url.Length != 0;
+    private bool Complete => _progress is { Saved: true } p && p.Index == p.Count;
 
     public Form1()
     {
-        var savedSettings = LoadSettings();
-        _selectedTheme = Palettes.ContainsKey(savedSettings.Theme ?? string.Empty) ? savedSettings.Theme! : "clean";
-        Text = "iPhone Bridge";
-        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)!;
+        var saved = LoadSettings();
+        _theme = BridgeStyle.All.FirstOrDefault(t => t.Key == saved.Theme) ?? BridgeStyle.All[0];
+        _destination = string.IsNullOrWhiteSpace(saved.ReceiveFolder) || !Path.IsPathFullyQualified(saved.ReceiveFolder)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Product)
+            : saved.ReceiveFolder;
+        Text = Product;
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(520, 780);
-        Size = new Size(580, 960);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        BackColor = Palettes[_selectedTheme].Background;
-
-        BuildLayout();
-        _server.FileReceived += file => BeginInvoke(() => AddActivity(file));
-        _server.ActiveUploadsChanged += count =>
+        AutoScaleMode = AutoScaleMode.None;
+        DoubleBuffered = true;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        if (Icon is not null)
         {
-            if (!IsDisposed && IsHandleCreated) BeginInvoke(() => SetTransferCaption(_server.IsRunning, count > 0));
-        };
-        _folderBox.Text = string.IsNullOrWhiteSpace(savedSettings.ReceiveFolder)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "iPhone Bridge")
-            : savedSettings.ReceiveFolder;
-        UpdateOpenFolderButton();
-        SetRunning(false);
-        ApplyTheme(_selectedTheme);
-    }
-
-    private void BuildLayout()
-    {
-        _root.Dock = DockStyle.Fill;
-        _root.FlowDirection = FlowDirection.TopDown;
-        _root.WrapContents = false;
-        _root.AutoScroll = true;
-        _root.Padding = new Padding(18, 16, 18, 18);
-        _root.Tag = "page";
-        Controls.Add(_root);
-
-        _root.Controls.Add(BuildHeader());
-        _root.Controls.Add(BuildThemeSection());
-        _root.Controls.Add(BuildFolderSection());
-        _root.Controls.Add(BuildConnectionSection());
-        var firewallHint = new Label
-        {
-            Text = "第一次連線若出現 Windows 防火牆提示，請允許私人網路存取。",
-            Height = 34,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(3, 0, 3, 0),
-            Tag = "muted",
-            Margin = new Padding(0, 0, 0, 6),
-        };
-        _root.Controls.Add(firewallHint);
-        _root.Controls.Add(BuildActivitySection());
-        _root.Controls.Add(BuildCreatorFooter());
-
-        _root.SizeChanged += (_, _) => ResizeSections();
-        ResizeSections();
-    }
-
-    private Control BuildHeader()
-    {
-        var header = new TableLayoutPanel
-        {
-            ColumnCount = 1,
-            RowCount = 1,
-            Height = 66,
-            Margin = new Padding(0, 0, 0, 8),
-            Padding = Padding.Empty,
-            Tag = "page",
-        };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var titleArea = new Panel { Dock = DockStyle.Fill, Tag = "page" };
-        titleArea.Controls.Add(new Label { Text = "iPhone Bridge", AutoSize = true, Location = new Point(0, 0), Font = new Font("Segoe UI", 23F, FontStyle.Bold), Tag = "brand" });
-        titleArea.Controls.Add(new Label { Text = "把 iPhone 的照片、影片與檔案接收到這台電腦。", AutoSize = true, Location = new Point(2, 41), Font = new Font("Segoe UI", 9F), Tag = "muted" });
-        header.Controls.Add(titleArea, 0, 0);
-        return header;
-    }
-
-    private Control BuildThemeSection()
-    {
-        var section = new Panel { Height = 54, Margin = new Padding(0, 0, 0, 8), Padding = Padding.Empty, Tag = "page" };
-        var title = new Label { Text = "介面", Size = new Size(44, 26), TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), Tag = "title" };
-        _statusLabel.Text = "尚未啟動";
-        _statusLabel.TextAlign = ContentAlignment.MiddleCenter;
-        _statusLabel.Size = new Size(104, 26);
-        _statusLabel.Margin = Padding.Empty;
-        _statusLabel.Tag = "status";
-        var themePicker = new FlowLayoutPanel
-        {
-            Size = new Size(200, 40),
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Padding = Padding.Empty,
-            Margin = Padding.Empty,
-            Tag = "page",
-        };
-        AddThemeButton(themePicker, "clean", "01", "清爽原生");
-        AddThemeButton(themePicker, "studio", "02", "深色工作台");
-        AddThemeButton(themePicker, "warm", "03", "暖白效率");
-        AddThemeButton(themePicker, "gba", "04", "GBA 像素風格");
-        _futureGameSlot.Size = new Size(34, 34);
-        _futureGameSlot.Margin = new Padding(3);
-        _futureGameSlot.Tag = "future-slot";
-        _futureGameSlot.AccessibleName = "預留的小遊戲位置";
-        _futureGameSlot.Paint += (_, e) =>
-        {
-            using var pen = new Pen(_currentPalette.Border) { DashStyle = DashStyle.Dash };
-            e.Graphics.DrawRectangle(pen, 1, 1, _futureGameSlot.Width - 3, _futureGameSlot.Height - 3);
-        };
-        themePicker.Controls.Add(_futureGameSlot);
-        section.Controls.Add(title);
-        section.Controls.Add(themePicker);
-        section.Controls.Add(_statusLabel);
-        section.SizeChanged += (_, _) => ArrangeThemeSection(section, title, themePicker);
-        ArrangeThemeSection(section, title, themePicker);
-        return section;
-    }
-
-    private void ArrangeThemeSection(Panel section, Label title, FlowLayoutPanel themePicker)
-    {
-        var centerY = section.ClientSize.Height / 2;
-        title.Location = new Point(0, centerY - title.Height / 2);
-        _statusLabel.Location = new Point(Math.Max(0, section.ClientSize.Width - _statusLabel.Width), centerY - _statusLabel.Height / 2);
-        themePicker.Location = new Point(title.Width + 4, centerY - themePicker.Height / 2);
-        themePicker.Width = Math.Max(0, _statusLabel.Left - themePicker.Left - 8);
-    }
-
-    private void AddThemeButton(FlowLayoutPanel picker, string key, string number, string themeName)
-    {
-        var button = new Button
-        {
-            Text = number,
-            Size = new Size(34, 34),
-            Margin = new Padding(3),
-            FlatStyle = FlatStyle.Flat,
-            TextAlign = ContentAlignment.MiddleCenter,
-            AutoEllipsis = false,
-            UseCompatibleTextRendering = false,
-            Padding = Padding.Empty,
-            Tag = "theme:" + key,
-            AccessibleName = themeName,
-            AccessibleDescription = "切換至" + themeName + "介面",
-            UseVisualStyleBackColor = false,
-        };
-        _themeToolTip.SetToolTip(button, themeName);
-        button.SizeChanged += (_, _) => SetRoundedRegion(button, _selectedTheme == "gba" ? 0 : 6);
-        button.Click += (_, _) =>
-        {
-            ApplyTheme(key);
-            SaveSettings();
-        };
-        _themeButtons.Add(key, button);
-        picker.Controls.Add(button);
-    }
-
-    private Control BuildFolderSection()
-    {
-        var card = MakeCard("01　儲存位置", "收到的照片、影片與檔案會存到此資料夾；下次開啟會沿用。", 150, out var body);
-        var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = Padding.Empty, Tag = "card" };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        row.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        row.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        _folderBox.ReadOnly = true;
-        _folderBox.Dock = DockStyle.Fill;
-        _folderBox.Margin = new Padding(0, 1, 0, 3);
-        _folderBox.Tag = "field";
-        _chooseFolderButton.Text = "選擇資料夾";
-        _chooseFolderButton.Dock = DockStyle.None;
-        _chooseFolderButton.Anchor = AnchorStyles.Left | AnchorStyles.Top;
-        _chooseFolderButton.Size = new Size(116, 32);
-        _chooseFolderButton.Margin = Padding.Empty;
-        _chooseFolderButton.Click += (_, _) => ChooseFolder();
-        _chooseFolderButton.Tag = "secondary";
-        var folderActions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Padding = Padding.Empty,
-            Margin = Padding.Empty,
-            Tag = "card",
-        };
-        _openFolderButton.Text = "開啟資料夾";
-        _openFolderButton.Size = new Size(116, 32);
-        _openFolderButton.Margin = new Padding(8, 0, 0, 0);
-        _openFolderButton.Click += (_, _) => OpenReceiveFolder();
-        _openFolderButton.Tag = "secondary";
-        folderActions.Controls.Add(_chooseFolderButton);
-        folderActions.Controls.Add(_openFolderButton);
-        row.Controls.Add(_folderBox, 0, 0);
-        row.Controls.Add(folderActions, 0, 1);
-        body.Controls.Add(row);
-        return card;
-    }
-
-    private Control BuildConnectionSection()
-    {
-        var card = MakeCard("02　連接 iPhone", "手機和電腦連上同一個 Wi-Fi，再掃描 QR Code。", 466, out var body);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Padding = Padding.Empty, Tag = "card" };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 144));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 51));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        var animationRow = new Panel { Dock = DockStyle.Fill, Tag = "card" };
-        _transferView.Size = new Size(58, 58);
-        _transferView.Location = new Point(1, 1);
-        _transferView.SetTheme(_selectedTheme);
-        _transferHeading.Text = "接收待命";
-        _transferHeading.AutoSize = true;
-        _transferHeading.Location = new Point(72, 9);
-        _transferHeading.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-        _transferHeading.Tag = "title";
-        _transferDetail.Text = "啟動接收以等待資料";
-        _transferDetail.AutoSize = true;
-        _transferDetail.Location = new Point(73, 32);
-        _transferDetail.Font = new Font("Segoe UI", 8.5F);
-        _transferDetail.Tag = "muted";
-        animationRow.Controls.Add(_transferView);
-        animationRow.Controls.Add(_transferHeading);
-        animationRow.Controls.Add(_transferDetail);
-        layout.Controls.Add(animationRow, 0, 0);
-
-        var qrHost = new Panel { Dock = DockStyle.Fill, Tag = "qrhost", Margin = new Padding(0, 0, 0, 4) };
-        _qrPlaceholder.Text = "啟動接收後，QR Code 會出現在這裡";
-        _qrPlaceholder.Dock = DockStyle.Fill;
-        _qrPlaceholder.TextAlign = ContentAlignment.MiddleCenter;
-        _qrPlaceholder.Tag = "muted";
-        _qrPreview.Size = new Size(144, 144);
-        _qrPreview.SizeMode = PictureBoxSizeMode.CenterImage;
-        _qrPreview.BackColor = Color.White;
-        _qrPreview.BorderStyle = BorderStyle.FixedSingle;
-        _qrPreview.AccessibleName = "iPhone 連線網址 QR Code";
-        _qrPreview.Visible = false;
-        qrHost.Controls.Add(_qrPlaceholder);
-        qrHost.Controls.Add(_qrPreview);
-        qrHost.SizeChanged += (_, _) => _qrPreview.Location = new Point(Math.Max(0, (qrHost.ClientSize.Width - _qrPreview.Width) / 2), Math.Max(0, (qrHost.ClientSize.Height - _qrPreview.Height) / 2));
-        layout.Controls.Add(qrHost, 0, 1);
-
-        var codeLabel = new Label { Text = "本次連線碼（QR 掃描會自動填入）", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Tag = "muted" };
-        layout.Controls.Add(codeLabel, 0, 2);
-        _codeBox.ReadOnly = true;
-        _codeBox.Dock = DockStyle.None;
-        _codeBox.Anchor = AnchorStyles.None;
-        _codeBox.Size = new Size(210, 36);
-        _codeBox.TextAlign = HorizontalAlignment.Center;
-        _codeBox.Tag = "field code";
-        layout.Controls.Add(_codeBox, 0, 3);
-
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Anchor = AnchorStyles.None,
-            AutoSize = false,
-            Padding = Padding.Empty,
-            Tag = "card",
-        };
-        _receiverToggle.Size = new Size(176, 48);
-        _receiverToggle.Margin = new Padding(4, 1, 4, 1);
-        _receiverToggle.AccessibleName = "接收服務開關";
-        _receiverToggle.AccessibleDescription = "目前尚未啟動，按一下即可啟動接收";
-        _receiverToggle.CheckedChanged += async (_, _) =>
-        {
-            if (_syncingReceiverToggle) return;
-            _receiverToggle.Enabled = false;
-            try
-            {
-                if (_receiverToggle.Checked) await StartServerAsync();
-                else await StopServerAsync();
-            }
-            catch (Exception ex)
-            {
-                SetRunning(_server.IsRunning);
-                MessageBox.Show(this, "切換接收狀態失敗：" + ex.Message, "iPhone Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            finally
-            {
-                _receiverToggle.Enabled = true;
-            }
-        };
-        actions.Controls.Add(_receiverToggle);
-        layout.Controls.Add(actions, 0, 4);
-
-        var addressRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Tag = "card", Padding = Padding.Empty };
-        addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
-        _addressBox.ReadOnly = true;
-        _addressBox.Multiline = true;
-        _addressBox.ScrollBars = ScrollBars.Vertical;
-        _addressBox.Dock = DockStyle.Fill;
-        _addressBox.Margin = new Padding(0, 2, 7, 2);
-        _addressBox.Tag = "field address";
-        _copyAddressButton.Text = "複製網址";
-        _copyAddressButton.Dock = DockStyle.Fill;
-        _copyAddressButton.Margin = new Padding(2, 2, 0, 2);
-        _copyAddressButton.Click += (_, _) => CopyAddress();
-        _copyAddressButton.Tag = "secondary";
-        addressRow.Controls.Add(_addressBox, 0, 0);
-        addressRow.Controls.Add(_copyAddressButton, 1, 0);
-        layout.Controls.Add(addressRow, 0, 5);
-
-        _networkHint.Text = "連線碼只在接收服務啟動期間有效。請使用信任的私人網路。";
-        _networkHint.Dock = DockStyle.Fill;
-        _networkHint.TextAlign = ContentAlignment.MiddleCenter;
-        _networkHint.Tag = "muted";
-        layout.Controls.Add(_networkHint, 0, 6);
-        body.Controls.Add(layout);
-        return card;
-    }
-
-    private Control BuildActivitySection()
-    {
-        var card = MakeCard("最近收到", "雙擊檔案即可開啟；也可用上方按鈕瀏覽收件資料夾。", 156, out var body);
-        _activityList.Dock = DockStyle.Fill;
-        _activityList.BorderStyle = BorderStyle.None;
-        _activityList.IntegralHeight = false;
-        _activityList.AccessibleName = "最近收到的檔案與接收狀態";
-        _activityList.AccessibleDescription = "雙擊收到的檔案即可使用預設程式開啟。";
-        _activityList.Tag = "field activity";
-        _activityList.DoubleClick += (_, _) => OpenSelectedReceivedFile();
-        body.Controls.Add(_activityList);
-        return card;
-    }
-
-    private Control BuildCreatorFooter()
-    {
-        return new Label
-        {
-            Text = "BY floofyfox",
-            Height = 28,
-            TextAlign = ContentAlignment.MiddleCenter,
-            Padding = Padding.Empty,
-            Tag = "muted",
-            Margin = new Padding(0, 0, 0, 4),
-        };
-    }
-
-    private static TableLayoutPanel MakeCard(string title, string description, int height, out Panel body)
-    {
-        return MakeCard(title, description, height, out body, out _);
-    }
-
-    private static TableLayoutPanel MakeCard(string title, string description, int height, out Panel body, out Panel header)
-    {
-        var card = new TableLayoutPanel
-        {
-            ColumnCount = 1,
-            RowCount = 2,
-            Height = height,
-            Padding = new Padding(14, 10, 14, 10),
-            Margin = new Padding(0, 0, 0, 8),
-            Tag = "surface-card",
-        };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var hasDescription = !string.IsNullOrWhiteSpace(description);
-        card.RowStyles.Add(new RowStyle(SizeType.Absolute, hasDescription ? 44 : 26));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        card.SizeChanged += (_, _) => SetRoundedRegion(card, ((Form1?)card.FindForm())?._selectedTheme == "gba" ? 0 : 16);
-        card.Paint += (_, e) =>
-        {
-            var border = ((Form1?)card.FindForm())?._currentPalette.Border ?? Color.LightGray;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            if (((Form1?)card.FindForm())?._selectedTheme == "gba")
-                ControlPaint.DrawBorder(e.Graphics, card.ClientRectangle, border, ButtonBorderStyle.Solid);
-            else
-            {
-                using var path = RoundedRectangle(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 16);
-                using var pen = new Pen(border);
-                e.Graphics.DrawPath(pen, path);
-            }
-        };
-        header = new Panel { Dock = DockStyle.Fill, Tag = "card" };
-        header.Controls.Add(new Label { Text = title, AutoSize = true, Location = new Point(0, 0), Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), Tag = "title" });
-        if (hasDescription)
-            header.Controls.Add(new Label { Text = description, AutoSize = true, Location = new Point(1, 22), Font = new Font("Segoe UI", 8.5F), Tag = "muted" });
-        body = new Panel { Dock = DockStyle.Fill, Tag = "card" };
-        card.Controls.Add(header, 0, 0);
-        card.Controls.Add(body, 0, 1);
-        return card;
-    }
-
-    private ThemePalette _currentPalette => Palettes[_selectedTheme];
-
-    private static void SetRoundedRegion(Control control, int radius)
-    {
-        if (control.Width <= 0 || control.Height <= 0) return;
-        var previous = control.Region;
-        if (radius <= 0)
-        {
-            control.Region = null;
-            previous?.Dispose();
-            return;
+            using var logo = new Icon(Icon, 64, 64);
+            _brand.Image = logo.ToBitmap();
         }
-        using var path = RoundedRectangle(new Rectangle(0, 0, control.Width, control.Height), radius);
-        control.Region = new Region(path);
-        previous?.Dispose();
-    }
-
-    private static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
-    {
-        var diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
-        var path = new GraphicsPath();
-        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
-        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
-    private void ResizeSections()
-    {
-        var available = Math.Max(360, _root.ClientSize.Width - _root.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 2);
-        var width = Math.Min(460, available);
-        var sideSpace = Math.Max(0, (available - width) / 2);
-        foreach (Control child in _root.Controls)
+        var working = Screen.FromPoint(Cursor.Position).WorkingArea;
+        MinimumSize = new Size(U(466), U(470));
+        ClientSize = new Size(U(550), Math.Min(U(830), Math.Max(U(420), working.Height - U(90))));
+        SuspendLayout();
+        Controls.Add(_scroll);
+        _scroll.Controls.Add(_page);
+        BuildHeader();
+        BuildReceiver();
+        BuildFolderAndFiles();
+        BuildSharing();
+        ApplyStyle();
+        SelectNetwork();
+        UpdateState();
+        _server.ConnectedDevicesChanged += count => OnUi(() =>
         {
-            child.Width = width;
-            child.Margin = new Padding(sideSpace, child.Margin.Top, sideSpace, child.Margin.Bottom);
-        }
+            if (_sessions == 0 && count > 0) _showQr = false;
+            _sessions = count;
+            UpdateState();
+        });
+        _server.Shares.ActiveDownloadsChanged += count => OnUi(() =>
+        {
+            _downloads = count;
+            KeepAwake(_uploads > 0 || count > 0);
+            UpdateState();
+        });
+        _server.PendingTransfersChanged += () => OnUi(() =>
+        {
+            if (_uploads == 0 && Running) UpdateActivity();
+        });
+        _server.ActiveUploadsChanged += count => OnUi(() =>
+        {
+            if (count > 0 && (Complete || _uploads > 1)) _progress = null;
+            _uploads = count;
+            KeepAwake(count > 0 || _downloads > 0);
+            _batchTimer.Stop();
+            if (count == 0 && !Complete) _batchTimer.Start();
+            if (count != 0 || Complete) UpdateActivity();
+        });
+        _server.UploadProgress += progress => OnUi(() =>
+        {
+            if (!Running) return;
+            _progress = progress;
+            UpdateProgress();
+        });
+        _server.FileReceived += file => OnUi(() => AddFile(file));
+        _server.TransferFailed += message => OnUi(() =>
+        {
+            _progress = null;
+            UpdateProgress();
+            Notify(message, true);
+        });
+        _batchTimer.Tick += (_, _) =>
+        {
+            _batchTimer.Stop();
+            if (_uploads == 0 && !Complete)
+            {
+                _progress = null;
+                UpdateActivity();
+            }
+        };
+        _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); ShowDefaultNotice(); };
+        _networkTimer.Tick += (_, _) => { _networkTimer.Stop(); RefreshNetwork(); };
+        _scroll.ClientSizeChanged += (_, _) => Arrange();
+        DpiChanged += (_, _) => BeginInvoke(() => { ApplyStyle(); Arrange(); RenderQr(); });
+        Resize += (_, _) => _tube.UpdateMotion();
+        Shown += (_, _) =>
+        {
+            NetworkChange.NetworkAddressChanged += AddressChanged;
+            ApplyStyle();
+            Arrange();
+            _switch.Focus();
+            _tube.UpdateMotion();
+        };
+        ResumeLayout(true);
+        Arrange();
     }
 
-    private void ApplyTheme(string theme)
+    private void OnUi(Action action)
     {
-        if (!Palettes.ContainsKey(theme)) theme = "clean";
-        _selectedTheme = theme;
-        var palette = _currentPalette;
-        _receiverToggle.Palette = palette;
-        ApplyThemeToControl(_root, palette);
-        _transferView.SetTheme(theme);
-        foreach (var pair in _themeButtons)
+        if (!IsHandleCreated || IsDisposed || Disposing) return;
+        try { BeginInvoke(() => { if (!_closing && !IsDisposed) action(); }); }
+        catch (InvalidOperationException) when (Disposing || IsDisposed || !IsHandleCreated) { }
+    }
+
+    // The request belongs to the UI thread. Only prevent automatic system sleep during transfers.
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    private void KeepAwake(bool receiving)
+    {
+        const uint continuous = 0x80000000, systemRequired = 1;
+        if (_keepSystemAwake == receiving) return;
+        if (SetThreadExecutionState(receiving ? continuous | systemRequired : continuous) != 0)
+            _keepSystemAwake = receiving;
+    }
+
+    private Label Caption(Control parent, string text, string role = "regular", ContentAlignment align = ContentAlignment.MiddleLeft)
+    {
+        var label = new Label { Text = text, Tag = role, AutoEllipsis = true, UseMnemonic = false, TextAlign = align };
+        _labels.Add(label);
+        parent.Controls.Add(label);
+        return label;
+    }
+
+    private BridgeButton ActionButton(Control parent, string text, ActionStyle kind, EventHandler action)
+    {
+        var button = new BridgeButton { Text = text, Kind = kind, AccessibleName = text };
+        button.Click += action;
+        _buttons.Add(button);
+        parent.Controls.Add(button);
+        return button;
+    }
+
+    private void BuildHeader()
+    {
+        _page.Controls.Add(_brand);
+        _title = Caption(_page, Product, "brand");
+        _subtitle = Caption(_page, "同一個 Wi-Fi，手機和電腦雙向傳檔", "muted");
+        _help = ActionButton(_page, "連線說明", ActionStyle.Plain, (_, _) => ShowHelp());
+        _skin = Caption(_page, "介面", "strong");
+        foreach (var style in BridgeStyle.All)
         {
-            var active = pair.Key == theme;
-            var button = pair.Value;
-            var swatch = Palettes[pair.Key];
-            button.BackColor = swatch.Surface;
-            button.ForeColor = swatch.Text;
-            button.FlatAppearance.BorderColor = active ? palette.Accent : swatch.Border;
-            button.FlatAppearance.BorderSize = active ? 3 : 1;
+            var button = ActionButton(_page, $"{_swatches.Count + 1:D2}", ActionStyle.Theme, (_, _) =>
+            {
+                if (_theme == style) return;
+                _theme = style;
+                ApplyStyle();
+                _server.SetTheme(_theme.Key);
+                SaveSettings();
+            });
+            button.Swatch = style;
+            button.AccessibleName = style.Name;
+            _tips.SetToolTip(button, style.Name);
+            _swatches.Add(button);
         }
-        _futureGameSlot.Invalidate();
-        if (_server.IsRunning) _server.SetTheme(theme);
-        SetRunning(_server.IsRunning);
+        _page.Controls.Add(_slot);
+        _slot.Paint += (_, e) =>
+        {
+            using var pen = new Pen(_theme.Line) { DashStyle = DashStyle.Dash };
+            e.Graphics.DrawRectangle(pen, 1, 1, Math.Max(0, _slot.Width - 3), Math.Max(0, _slot.Height - 3));
+        };
+        _status = Caption(_page, "", "status", ContentAlignment.MiddleCenter);
+    }
+
+    private void BuildReceiver()
+    {
+        _page.Controls.Add(_receiver);
+        _receiver.Paint += DrawReceiver;
+        _heading = Caption(_receiver, "接收檔案", "title");
+        _detail = Caption(_receiver, "", "muted");
+        _switch = ActionButton(_receiver, "啟動接收", ActionStyle.Switch, async (_, _) => await ToggleAsync());
+        _switch.AccessibleName = "啟動接收";
+        _receiver.Controls.Add(_tube);
+        _tubeTitle = Caption(_receiver, "", "strong");
+        _tubeDetail = Caption(_receiver, "", "muted");
+        _percent = Caption(_receiver, "", "percent", ContentAlignment.MiddleRight);
+        _receiver.Controls.Add(_qr);
+        _qr.AccessibleName = "本次手機配對 QR Code";
+        _qr.Cursor = Cursors.Hand;
+        _qr.Click += (_, _) => EnlargeQr();
+        _tips.SetToolTip(_qr, "按一下放大 QR Code");
+        _manual = Caption(_receiver, "手動連線碼", "muted");
+        _code = Caption(_receiver, "", "code");
+        _address = Caption(_receiver, "", "address");
+        _copy = ActionButton(_receiver, "複製網址", ActionStyle.Subtle, (_, _) => CopyText(_url, "網址已複製，請在手機瀏覽器開啟並輸入連線碼。"));
+        _copyCode = ActionButton(_receiver, "複製碼", ActionStyle.Subtle, (_, _) => CopyText(_pairingCode, "已複製本次連線碼。"));
+        _network = ActionButton(_receiver, "", ActionStyle.Subtle, (_, _) => OpenNetworkMenu());
+        _network.AccessibleName = "選擇接收網路";
+        _notice = Caption(_page, "", "muted", ContentAlignment.MiddleCenter);
+    }
+
+    private void BuildFolderAndFiles()
+    {
+        _page.Controls.Add(_folder);
+        _folderTitle = Caption(_folder, "收件資料夾", "title");
+        _path = Caption(_folder, _destination, "path");
+        _path.Cursor = Cursors.Hand;
+        _path.Click += (_, _) => OpenFolder();
+        _choose = ActionButton(_folder, "變更", ActionStyle.Subtle, (_, _) => ChooseFolder());
+        _open = ActionButton(_folder, "開啟資料夾", ActionStyle.Plain, (_, _) => OpenFolder());
+        _page.Controls.Add(_history);
+        _historyTitle = Caption(_history, "最近收到", "title");
+        _showInFolder = ActionButton(_history, "顯示位置", ActionStyle.Plain, (_, _) => OpenSelected(true));
+        _empty = Caption(_history, "收到的檔案會列在這裡", "muted", ContentAlignment.MiddleCenter);
+        _history.Controls.Add(_files);
+        _files.DrawItem += DrawFile;
+        _files.DoubleClick += (_, _) => OpenSelected(false);
+        _files.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { e.Handled = e.SuppressKeyPress = true; OpenSelected(e.Control); }
+        };
+        _files.SelectedIndexChanged += (_, _) => _showInFolder.Enabled = _files.SelectedIndex >= 0;
+        _tips.SetToolTip(_files, "雙擊或按 Enter 開啟檔案，Ctrl + Enter 顯示位置");
+        _footer = Caption(_page, $"BY floofyfox     ·     v{typeof(Form1).Assembly.GetName().Version?.ToString(3)}", "muted", ContentAlignment.MiddleCenter);
+    }
+
+    private void ApplyStyle()
+    {
+        var t = _theme;
+        SuspendLayout();
+        var oldFonts = _fonts.ToArray();
+        _fonts.Clear();
+        Font Face(float size, bool bold = false, bool mono = false)
+        {
+            var f = new Font(t.Pixel || mono ? "Consolas" : "Microsoft JhengHei UI", size,
+                bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
+            _fonts.Add(f);
+            return f;
+        }
+        var regular = Face(10);
+        var muted = Face(9.5f);
+        var strong = Face(10.5f, true);
+        var title = Face(13, true);
+        var label = Face(10, true);
+        var digits = Face(10.5f, true, true);
+        BackColor = _page.BackColor = _scroll.BackColor = _slot.BackColor = _brand.BackColor = t.Page;
+        foreach (var card in new[] { _receiver, _folder, _history, _sharing })
+        {
+            card.StyleSet = t;
+            card.BackColor = t.Page;
+            card.Invalidate();
+        }
+        foreach (var c in _labels)
+        {
+            c.BackColor = c.Parent == _page ? t.Page : t.Panel;
+            c.ForeColor = c.Tag as string is "muted" or "address" or "path" ? t.Muted : t.Ink;
+            c.Font = (c.Tag as string) switch
+            {
+                "title" => title,
+                "brand" => Face(19, true),
+                "code" => Face(18, true, true),
+                "address" => Face(9f, false, true),
+                "strong" => strong,
+                "status" => label,
+                "percent" => Face(17, true, true),
+                "muted" => muted,
+                _ => regular
+            };
+        }
+        _tubeTitle.BackColor = _tubeDetail.BackColor = _percent.BackColor = t.Tint;
+        _percent.ForeColor = t.Accent;
+        _files.BackColor = t.Panel;
+        _files.ForeColor = t.Ink;
+        _files.Font = regular;
+        _shared.BackColor = t.Panel;
+        _shared.ForeColor = t.Ink;
+        _shared.Font = regular;
+        foreach (var b in _buttons)
+        {
+            b.StyleSet = t;
+            b.BackColor = b.Parent == _page ? t.Page : t.Panel;
+            b.Font = b.Kind == ActionStyle.Theme ? digits : label;
+            if (b.Swatch is not null)
+            {
+                b.Active = b.Swatch == t;
+                b.AccessibleDescription = b.Active ? "目前使用的介面" : "切換至" + b.Swatch.Name;
+            }
+            b.Invalidate();
+        }
+        _tips.SetToolTip(_skin, t.Name);
+        _slot.Invalidate();
+        foreach (var f in oldFonts) f.Dispose();
+        ResumeLayout(true);
+        UpdateState();
         Invalidate(true);
     }
 
-    private void ApplyThemeToControl(Control control, ThemePalette palette)
+    // All geometry is in 96-DPI logical units. QR and text never share a cell.
+    private void Arrange()
     {
-        var role = control.Tag?.ToString() ?? string.Empty;
-        if (role == "page") control.BackColor = palette.Background;
-        else if (role == "card" || role == "surface-card" || role == "qrhost") control.BackColor = palette.Surface;
-        else if (role == "future-slot") control.BackColor = palette.Background;
-        else if (role.StartsWith("field", StringComparison.Ordinal)) control.BackColor = palette.Field;
-        else if (role == "muted") { control.BackColor = Color.Transparent; control.ForeColor = palette.Muted; }
-        else if (role == "title" || role == "brand") { control.BackColor = Color.Transparent; control.ForeColor = palette.Text; }
-        else if (role == "status") { control.BackColor = palette.Field; control.ForeColor = palette.Muted; }
-        else if (role == "primary")
+        if (_arranging || _footer is null || WindowState == FormWindowState.Minimized || _scroll.ClientSize.Width < 1) return;
+        _arranging = true;
+        try
         {
-            var button = (Button)control;
-            button.BackColor = palette.Accent;
-            button.ForeColor = _selectedTheme == "studio" ? Color.FromArgb(16, 33, 29) : Color.White;
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderColor = palette.Accent;
-            button.FlatAppearance.BorderSize = _selectedTheme == "gba" ? 2 : 0;
+            _page.SuspendLayout();
+            var dpi = DeviceDpi;
+            int w = Math.Clamp((int)Math.Floor((_scroll.ClientSize.Width - U(32)) * 96d / dpi), 392, 590);
+            int pad = w < 440 ? 14 : 20;
+            int inner = w - pad * 2;
+            void Place(Control c, int x, int y, int width, int height) =>
+                c.SetBounds(U(x), U(y), U(width), U(height));
+            Place(_brand, 2, 16, 46, 46);
+            Place(_title, 59, 10, w - 150, 33);
+            Place(_subtitle, 60, 43, w - 65, 23);
+            Place(_help, w - 88, 12, 88, 32);
+            Place(_skin, 3, 78, 42, 38);
+            for (int i = 0; i < _swatches.Count; i++) Place(_swatches[i], 46 + i * 45, 75, 43, 43);
+            Place(_slot, 231, 80, 33, 33);
+            Place(_status, w - 111, 81, 110, 30);
+            int qrSize = w < 444 ? 154 : 181;
+            int top = 132;
+            int qrTop = 169;
+            int linkTop = QrVisible ? qrTop + qrSize + 10 : qrTop;
+            int receiverHeight = linkTop + 56;
+            Place(_receiver, 0, top, w, receiverHeight);
+            Place(_heading, pad, 13, inner - 148, 31);
+            Place(_detail, pad, 46, inner, 23);
+            Place(_switch, w - pad - 139, 10, 139, 38);
+            Place(_tube, pad + 4, 78, 74, 80);
+            Place(_tubeTitle, pad + 85, 87, inner - 168, 27);
+            Place(_tubeDetail, pad + 85, 116, inner - 96, 26);
+            Place(_percent, w - pad - 83, 86, 72, 28);
+            int x = pad + qrSize + (w < 444 ? 11 : 18);
+            int right = w - pad - x;
+            int line = qrTop + (qrSize - 144) / 2;
+            Place(_qr, pad, qrTop, qrSize, qrSize);
+            Place(_manual, x, line, right, 24);
+            Place(_code, x, line + 24, right, 37);
+            Place(_address, x, line + 61, right, 40);
+            Place(_copy, x, line + 103, (right - 6) / 2 + 4, 37);
+            Place(_copyCode, x + (right - 6) / 2 + 10, line + 103, right - (right - 6) / 2 - 10, 37);
+            Place(_network, pad, linkTop, inner - (Running && _sessions > 0 ? 110 : 0), 37);
+            Place(_qrToggle, w - pad - 102, linkTop, 102, 37);
+            top += receiverHeight;
+            Place(_notice, 2, top + 1, w - 4, 42);
+            top += 45;
+            Place(_toPc, 0, top, (w - 8) / 2, 42);
+            Place(_toPhone, (w - 8) / 2 + 8, top, w - (w - 8) / 2 - 8, 42);
+            top += 52;
+            var sectionTop = top;
+            Place(_folder, 0, top, w, 96);
+            Place(_folderTitle, pad, 9, inner - 185, 36);
+            Place(_open, w - pad - 177, 10, 103, 35);
+            Place(_choose, w - pad - 66, 10, 66, 35);
+            Place(_path, pad, 51, inner, 30);
+            _path.Text = CompactPath(_destination);
+            top += 108;
+            int free = (int)(_scroll.ClientSize.Height * 96d / dpi) - top - 48;
+            int historyHeight = Math.Clamp(free, _received == 0 ? 104 : 120, 286);
+            Place(_history, 0, top, w, historyHeight);
+            Place(_historyTitle, pad, 10, inner - 108, 34);
+            Place(_showInFolder, w - pad - 98, 10, 98, 34);
+            Place(_empty, pad, 49, inner, historyHeight - 62);
+            Place(_files, pad, 49, inner, historyHeight - 62);
+            _files.ItemHeight = Math.Clamp(U(45), 28, 240);
+            top += historyHeight;
+            if (_sending)
+            {
+                int height = Math.Clamp((int)(_scroll.ClientSize.Height * 96d / dpi) - sectionTop - 48,
+                    _shared.Items.Count > 0 ? 234 : 180, 350);
+                Place(_sharing, 0, sectionTop, w, height);
+                Place(_shareTitle, pad, 11, inner - 130, 38);
+                Place(_pick, w - pad - 119, 12, 119, 38);
+                Place(_shareHint, pad, 54, inner, 44);
+                Place(_shareEmpty, pad, 100, inner, height - 116);
+                Place(_shared, pad, 100, inner, height - 162);
+                _shared.ItemHeight = Math.Clamp(U(42), 28, 240);
+                Place(_shareFooter, pad, height - 53, inner - 201, 37);
+                Place(_revoke, w - pad - 193, height - 53, 95, 37);
+                Place(_clearShares, w - pad - 95, height - 53, 95, 37);
+                top = sectionTop + height;
+            }
+            Place(_footer, 0, top + 3, w, 39);
+            _page.Size = new Size(U(w), U(top + 48));
+            _page.Location = new Point(Math.Max(0, (_scroll.ClientSize.Width - _page.Width) / 2), _scroll.AutoScrollPosition.Y);
+            _page.ResumeLayout(true);
+            _page.Invalidate(true);
+            if (QrVisible && (_lastDpi != dpi || _qr.Tag as int? != qrSize))
+            {
+                _lastDpi = dpi;
+                _qr.Tag = qrSize;
+                RenderQr();
+            }
         }
-        else if (role == "secondary")
+        finally { _arranging = false; }
+    }
+
+    private void DrawReceiver(object? sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        int x = _tube.Left - U(4);
+        BridgeStyle.PaintBox(g, new Rectangle(x, _tube.Top, _receiver.ClientSize.Width - x * 2, _tube.Height),
+            _theme.Tint, _theme.Pixel ? 0 : U(12));
+    }
+
+    private void UpdateState()
+    {
+        var running = Running;
+        var available = _chosen is not null;
+        _switch.Active = running;
+        _switch.Enabled = !_busy && (running || available);
+        _switch.Text = _busy ? "處理中" : running ? "停止接收" : "啟動接收";
+        _switch.AccessibleName = _switch.Text;
+        _switch.Invalidate();
+        _heading.Text = running ? QrVisible ? "掃碼連線" : "手機已配對" : "Wi-Fi 傳檔";
+        _detail.Text = running ? QrVisible ? "手機相機掃碼，或開啟下方網址輸入連線碼。"
+            : "需要配對其他裝置時，請按「顯示 QR」。"
+            : "手機和電腦連上同一個 Wi-Fi，再開啟接收。";
+        _status.BackColor = running ? _theme.GoodBg : _theme.Panel;
+        _status.ForeColor = running ? _theme.Good : _theme.Muted;
+        _network.Text = available ? $"{(_chosen!.Wireless ? "Wi-Fi" : "區域網路")}  ·  {_chosen.Address}{(running ? "" : "    切換網路")}" : "未找到私人網路，按一下重新搜尋";
+        _network.AccessibleName = _network.Text;
+        _network.Enabled = !_busy;
+        _tips.SetToolTip(_network, available ? $"{_chosen!.Name}  ·  {_chosen.Address}" : "請連線到私人 Wi-Fi 或同一路由器的有線網路");
+        _choose.Enabled = !_busy;
+        _tips.SetToolTip(_choose, running ? "請先停止接收再變更資料夾" : "選擇收件資料夾");
+        _open.Enabled = !_busy;
+        _tips.SetToolTip(_path, _destination);
+        foreach (var c in new Control[] { _qr, _code, _manual, _address, _copy, _copyCode }) c.Visible = QrVisible;
+        _qrToggle.Visible = running && _sessions > 0;
+        _qrToggle.Text = _qrToggle.AccessibleName = QrVisible ? "收合 QR" : "顯示 QR";
+        _manual.Text = "手動連線碼";
+        _code.Text = running ? _pairingCode.Insert(4, " ") : "";
+        _address.Text = _url.TrimEnd('/');
+        _tips.SetToolTip(_address, _url);
+        _empty.Visible = _received == 0;
+        _files.Visible = _showInFolder.Visible = _received > 0;
+        _showInFolder.Enabled = _files.SelectedIndex >= 0;
+        _historyTitle.Text = _received == 0 ? "最近收到" : $"最近收到   ·   {_received}";
+        UpdateSharing();
+        UpdateActivity();
+        if (!_noticeTimer.Enabled) ShowDefaultNotice();
+        Arrange();
+    }
+
+    private void UpdateActivity()
+    {
+        _status.Text = _busy ? "處理中" : !Running ? _chosen is not null ? "尚未啟動" : "等待網路"
+            : _uploads > 0 || _downloads > 0 ? "傳輸中" : _sessions > 0 ? $"已配對 {_sessions}" : "等待掃碼";
+        UpdateProgress();
+    }
+
+    private string CompactPath(string path)
+    {
+        if (_path.Width < U(110) || TextRenderer.MeasureText(path, _path.Font).Width <= _path.Width) return path;
+        var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return Path.GetPathRoot(path) + "…\\" + folder;
+    }
+
+    private void UpdateProgress()
+    {
+        var running = Running;
+        var progress = _progress;
+        bool concurrent = _uploads > 1;
+        int? percent = null;
+        if (!running)
         {
-            var button = (Button)control;
-            button.BackColor = palette.Surface;
-            button.ForeColor = palette.Text;
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderColor = palette.Border;
-            button.FlatAppearance.BorderSize = _selectedTheme == "gba" ? 2 : 1;
+            _tubeTitle.Text = _chosen is null ? "尚未連上網路" : "準備接收";
+            _tubeDetail.Text = _chosen is null ? "連上 Wi-Fi 後再重新搜尋" : "開啟接收即可顯示 QR Code";
         }
-
-        if (control is Button shapedButton && (role == "primary" || role == "secondary" || role.StartsWith("theme:", StringComparison.Ordinal)))
-            SetRoundedRegion(shapedButton, _selectedTheme == "gba" ? 0 : role.StartsWith("theme:", StringComparison.Ordinal) ? 6 : 12);
-        if (role == "status") SetRoundedRegion(control, _selectedTheme == "gba" ? 0 : 13);
-        if (role == "surface-card") SetRoundedRegion(control, _selectedTheme == "gba" ? 0 : 16);
-
-        if (_selectedTheme == "gba" && control is not PictureBox)
-            control.Font = new Font("Consolas", role == "brand" ? 20F : 9F, role is "brand" or "title" ? FontStyle.Bold : FontStyle.Regular);
-        else if (control is not PictureBox)
+        else if (concurrent)
         {
-            var size = role == "brand" ? 23F : role == "title" ? 10.5F : 9F;
-            var style = role is "brand" or "title" ? FontStyle.Bold : FontStyle.Regular;
-            control.Font = new Font("Segoe UI", size, style);
+            _tubeTitle.Text = $"正在接收 {_uploads} 個檔案";
+            _tubeDetail.Text = "各手機會分別顯示傳送進度";
         }
+        else if (_downloads > 0 && _uploads == 0)
+        {
+            _tubeTitle.Text = "手機正在下載";
+            _tubeDetail.Text = $"正在提供 {_downloads} 個下載，請保持連線";
+        }
+        else if (progress is null || (_sending && _uploads == 0))
+        {
+            var pending = _server.PendingTransfers;
+            _tubeTitle.Text = _uploads > 0 ? "準備寫入" : _sessions == 0 ? "等待手機掃碼"
+                : _sending ? _shared.Items.Count > 0 ? "等待手機下載" : "選擇分享檔案"
+                : pending > 0 ? $"可續傳 {pending} 個檔案" : "已配對，等待傳送";
+            _tubeDetail.Text = _sessions == 0 ? "iPhone、Android 皆可用相機掃碼"
+                : _sending ? "在手機按「從電腦接收」"
+                : pending > 0 ? "請在手機原分頁繼續傳送" : "在手機選擇檔案，或直接拍照傳送";
+        }
+        else
+        {
+            percent = Complete ? 100 : progress.Total is > 0 ? (int)Math.Clamp(100d * progress.Received / progress.Total.Value, 0, 99)
+                : (progress.Index - (progress.Saved ? 0 : 1)) * 100 / progress.Count;
+            _tubeTitle.Text = Complete ? $"已收齊 {progress.Count} 個檔案" : progress.Saved
+                ? $"已收到 {progress.Index} / {progress.Count}" : $"正在接收 {progress.Index} / {progress.Count}";
+            _tubeDetail.Text = progress.Name;
+        }
+        _percent.Text = percent.HasValue ? $"{percent}%" : "";
+        _tube.Display(_theme, running, percent, (_uploads > 0 && !concurrent && !Complete) || (_downloads > 0 && _uploads == 0));
+        _tips.SetToolTip(_tubeDetail, _tubeDetail.Text);
+        _tips.SetToolTip(_status, _sessions > 0 ? "已配對的工作階段數，關閉手機頁面後可能仍會計入。停止接收可清除所有配對。" : _status.Text);
+    }
 
-        foreach (Control child in control.Controls) ApplyThemeToControl(child, palette);
+    private void ShowDefaultNotice()
+    {
+        _notice.ForeColor = _theme.Muted;
+        _notice.Text = _networkLost ? "原本的網路已中斷。確認網路後，請重新啟動接收。"
+            : Running ? "僅限可信任的私人網路。停止接收後，連線碼和配對會失效。"
+            : "手機免安裝 App。區網傳輸未加密，請使用可信任的私人 Wi-Fi。";
+    }
+
+    private void Notify(string text, bool error = false)
+    {
+        _noticeTimer.Stop();
+        _notice.Text = text;
+        _notice.ForeColor = error ? _theme.Key switch
+        {
+            "studio" => Color.LightSalmon, "gba" => Color.FromArgb(82, 35, 17), _ => Color.FromArgb(165, 46, 52)
+        } : _theme.Accent;
+        _noticeTimer.Start();
+    }
+
+    private void CopyText(string text, string confirmation)
+    {
+        if (text.Length == 0) return;
+        try { Clipboard.SetText(text); Notify(confirmation); }
+        catch (System.Runtime.InteropServices.ExternalException) { Notify("暫時無法使用剪貼簿，請稍後再試。", true); }
+    }
+
+    private void ShowHelp()
+    {
+        MessageBox.Show(this,
+            "1. 手機和電腦連到同一個私人 Wi-Fi，電腦也能用網路線接到同一路由器。\n\n" +
+            "2. 確認收件資料夾，開啟接收。用手機相機掃碼即可配對，也可以點 QR Code 放大。\n\n" +
+            "3. 手機選檔傳送或直接拍照。大檔中斷後，可在 30 分鐘內回到原分頁繼續，請保持電腦端接收開啟。\n\n" +
+            "4. 電腦按「傳到手機」後選檔或拖入檔案。在手機按「從電腦接收」下載。本次配對的所有手機都能下載分享中的檔案。\n\n" +
+            "掃碼後無法連線？\n請確認使用相同的區域網路，避開訪客網路。若有多張網卡，可停止接收後切換網路。Windows 防火牆若有提示，僅允許私人網路。\n\n" +
+            "接收期間使用未加密的 HTTP。請勿分享 QR Code 或連線碼，用完請關閉接收。",
+            "如何用 Wi-Fi 傳檔", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void AddressChanged(object? sender, EventArgs e) => OnUi(() =>
+    {
+        _networkTimer.Stop();
+        _networkTimer.Start();
+    });
+
+    private void RefreshNetwork()
+    {
+        if (_busy) { _networkTimer.Start(); return; }
+        if (_closing) return;
+        var choices = GetNetworks();
+        if (Running)
+        {
+            if (!choices.Any(c => c == _chosen)) _ = StopAfterNetworkLossAsync();
+            return;
+        }
+        SelectNetwork(choices);
+        UpdateState();
+    }
+
+    private async Task StopAfterNetworkLossAsync()
+    {
+        _networkLost = true;
+        _noticeTimer.Stop();
+        await ToggleAsync(networkLost: true);
+    }
+
+    private void SelectNetwork(List<NetworkChoice>? choices = null)
+    {
+        choices ??= GetNetworks();
+        _chosen = choices.FirstOrDefault(c => c == _chosen) ?? choices.FirstOrDefault();
+    }
+
+    private void OpenNetworkMenu()
+    {
+        if (Running)
+        {
+            Notify("如要切換網路，請先停止接收，切換後再掃描新的 QR Code。");
+            return;
+        }
+        var choices = GetNetworks();
+        SelectNetwork(choices);
+        UpdateState();
+        if (choices.Count == 0) { Notify("找不到私人網路，請確認已連到 Wi-Fi 或有線網路。", true); return; }
+        while (_networkMenu.Items.Count > 0) _networkMenu.Items[0].Dispose();
+        foreach (var choice in choices)
+        {
+            var option = new ToolStripMenuItem($"{choice.Name.Replace("&", "&&")}    {choice.Address}") { Checked = choice == _chosen };
+            option.Click += (_, _) =>
+            {
+                _chosen = choice;
+                _networkLost = false;
+                UpdateState();
+            };
+            _networkMenu.Items.Add(option);
+        }
+        _networkMenu.Show(_network, new Point(0, _network.Height));
+    }
+
+    private static List<NetworkChoice> GetNetworks()
+    {
+        var choices = new List<NetworkChoice>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up ||
+                    nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                try
+                {
+                    var properties = nic.GetIPProperties();
+                    var wireless = nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                    var gateway = properties.GatewayAddresses.Any(a =>
+                        a.Address.AddressFamily == AddressFamily.InterNetwork && !a.Address.Equals(IPAddress.Any));
+                    foreach (var unicast in properties.UnicastAddresses)
+                    {
+                        var ip = unicast.Address;
+                        if (ip.AddressFamily != AddressFamily.InterNetwork) continue;
+                        var b = ip.GetAddressBytes();
+                        if (b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 || b[0] == 192 && b[1] == 168)
+                            choices.Add(new(nic.Id, nic.Name, ip, wireless, gateway));
+                    }
+                }
+                catch (NetworkInformationException) { /* A transient adapter disappeared. */ }
+            }
+        }
+        catch (NetworkInformationException) { }
+        return choices.OrderByDescending(n => n.Wireless).ThenByDescending(n => n.Gateway)
+            .DistinctBy(n => n.Address).ToList();
+    }
+
+    private async Task ToggleAsync(bool networkLost = false)
+    {
+        if (_busy || _closing) return;
+        if (!networkLost && HasTransfers && !ConfirmStop()) return;
+        _busy = true;
+        _noticeTimer.Stop();
+        UpdateState();
+        try
+        {
+            if (_server.IsRunning)
+            {
+                ClearSession();
+                await _server.StopAsync();
+                RefreshSharedFiles();
+                SelectNetwork();
+                if (!networkLost) Notify("已停止接收，所有配對都已失效。");
+            }
+            else if (!networkLost)
+            {
+                var previous = _chosen;
+                SelectNetwork();
+                if (_chosen is null || _chosen != previous)
+                {
+                    Notify("網路已變更，請確認網路後再開啟接收。", true);
+                    return;
+                }
+                _networkLost = false;
+                _pairingCode = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8");
+                var urls = await _server.StartAsync(_destination, _pairingCode, [_chosen.Address], _theme.Key);
+                _url = urls.Single();
+                RenderQr();
+                _scroll.AutoScrollPosition = Point.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            ClearSession();
+            try { await _server.StopAsync(); } catch (Exception) { /* Report the original error. */ }
+            var advice = ex is UnauthorizedAccessException or DirectoryNotFoundException
+                ? "請選擇能寫入的收件資料夾。" : "請確認 Wi-Fi、收件資料夾與私人網路防火牆設定。";
+            MessageBox.Show(this, advice + "\n\n" + ex.Message, "無法切換接收狀態", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _busy = false;
+            UpdateState();
+            if (_closing) BeginInvoke(CloseAfterStop);
+        }
+    }
+
+    private bool ConfirmStop() => MessageBox.Show(this,
+        "仍有傳輸中或等待續傳的檔案。停止會中斷傳輸、清除未完成的暫存並撤回所有分享。已收到的檔案會保留。確定停止嗎？",
+        Product, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    private void ClearSession()
+    {
+        KeepAwake(false);
+        _pairingCode = _url = "";
+        _uploads = _downloads = _sessions = 0;
+        _showQr = true;
+        _progress = null;
+        _batchTimer.Stop();
+        var old = _qr.Image;
+        _qr.Image = null;
+        old?.Dispose();
+        _qr.Visible = false;
+    }
+
+    private Bitmap MakeQr(int area)
+    {
+        using var data = QRCodeGenerator.GenerateQrCode(_url + "#code=" + _pairingCode, QRCodeGenerator.ECCLevel.Q);
+        using var code = new QRCode(data);
+        return code.GetGraphic(Math.Max(1, area / data.ModuleMatrix.Count), Color.Black, Color.White, drawQuietZones: true);
+    }
+
+    private void RenderQr()
+    {
+        if (!Running) return;
+        var old = _qr.Image;
+        _qr.Image = MakeQr(Math.Min(_qr.Width, _qr.Height));
+        old?.Dispose();
+    }
+
+    private void EnlargeQr()
+    {
+        if (!Running) return;
+        int side = Math.Min(U(450), Math.Min(Screen.FromControl(this).WorkingArea.Height - U(105),
+            Screen.FromControl(this).WorkingArea.Width - U(50)));
+        using var image = MakeQr(side);
+        using var dialog = new Form
+        {
+            Text = "用手機相機掃描以配對", ClientSize = new Size(side, side), Icon = Icon,
+            BackColor = Color.White, StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            KeyPreview = true, BackgroundImage = image, BackgroundImageLayout = ImageLayout.Center
+        };
+        dialog.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) dialog.Close(); };
+        dialog.Click += (_, _) => dialog.Close();
+        _switch.EnabledChanged += OnSwitchChanged;
+        try { dialog.ShowDialog(this); }
+        finally { _switch.EnabledChanged -= OnSwitchChanged; }
+        void OnSwitchChanged(object? sender, EventArgs e) { if (!_switch.Enabled) dialog.Close(); }
     }
 
     private void ChooseFolder()
     {
-        using var dialog = new FolderBrowserDialog { Description = "選擇接收 iPhone 檔案的位置", UseDescriptionForTitle = true };
-        if (Directory.Exists(_folderBox.Text)) dialog.SelectedPath = _folderBox.Text;
-        if (dialog.ShowDialog(this) == DialogResult.OK)
+        if (Running)
         {
-            _folderBox.Text = dialog.SelectedPath;
-            UpdateOpenFolderButton();
-            SaveSettings();
+            Notify("請先停止接收，再變更收件資料夾。已收到的檔案會保留在原處。");
+            return;
         }
+        using var dialog = new FolderBrowserDialog { Description = "選擇收件資料夾", UseDescriptionForTitle = true };
+        if (Directory.Exists(_destination)) dialog.SelectedPath = _destination;
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        _destination = dialog.SelectedPath;
+        SaveSettings();
+        UpdateState();
     }
 
-    private void OpenReceiveFolder()
+    private void OpenFolder()
     {
         try
         {
-            if (!Directory.Exists(_folderBox.Text))
-            {
-                MessageBox.Show(this, "收件資料夾目前不存在，請先選擇或啟動接收。", "iPhone Bridge", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            var explorer = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-            explorer.ArgumentList.Add(_folderBox.Text);
-            Process.Start(explorer);
+            Directory.CreateDirectory(_destination);
+            var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+            info.ArgumentList.Add(_destination);
+            Process.Start(info);
         }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "無法開啟收件資料夾：" + ex.Message, "iPhone Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        catch (Exception ex) { Notify("開啟資料夾失敗，請確認位置和權限。", true); _tips.SetToolTip(_path, ex.Message); }
     }
 
-    private void UpdateOpenFolderButton()
+    private void AddFile(ReceivedFile file)
     {
-        _openFolderButton.Enabled = Directory.Exists(_folderBox.Text);
+        _received++;
+        _files.BeginUpdate();
+        _files.Items.Insert(0, file);
+        if (_files.Items.Count > 100) _files.Items.RemoveAt(100);
+        if (_files.SelectedIndex < 1) _files.SelectedIndex = 0;
+        _files.TopIndex = 0;
+        _files.EndUpdate();
+        UpdateState();
+    }
+
+    private void DrawFile(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || _files.Items[e.Index] is not ReceivedFile file) return;
+        var selected = (e.State & DrawItemState.Selected) != 0;
+        var g = e.Graphics;
+        var t = _theme;
+        var r = e.Bounds;
+        using var bg = new SolidBrush(selected ? t.Tint : t.Panel);
+        g.FillRectangle(bg, r);
+        g.SmoothingMode = _theme.Pixel ? SmoothingMode.None : SmoothingMode.AntiAlias;
+        var ext = Path.GetExtension(file.Name).TrimStart('.').ToUpperInvariant();
+        if (ext.Length is 0 or > 4 || !ext.All(char.IsAsciiLetterOrDigit)) ext = "FILE";
+        var glyph = new Rectangle(r.Left + U(4), r.Top + U(5), U(44), U(34));
+        BridgeStyle.PaintBox(g, glyph, selected ? t.Panel : t.Tint, t.Pixel ? 0 : U(8));
+        const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+        TextRenderer.DrawText(g, ext, _subtitle.Font, glyph, t.Accent, flags | TextFormatFlags.HorizontalCenter);
+        var name = new Rectangle(glyph.Right + U(10), r.Y, r.Width - U(130), r.Height);
+        TextRenderer.DrawText(g, file.Name, _files.Font, name, t.Ink, flags);
+        TextRenderer.DrawText(g, $"{file.Time:HH:mm}", _subtitle.Font,
+            new Rectangle(r.Right - U(76), r.Top + U(2), U(70), U(20)), t.Muted, flags | TextFormatFlags.Right);
+        TextRenderer.DrawText(g, file.SizeDescription, _subtitle.Font,
+            new Rectangle(r.Right - U(76), r.Top + U(22), U(70), U(20)), t.Muted, flags | TextFormatFlags.Right);
+        e.DrawFocusRectangle();
+    }
+
+    private void OpenSelected(bool locate)
+    {
+        if (_files.SelectedItem is not ReceivedFile { FilePath: { } path }) return;
+        if (!File.Exists(path)) { Notify("找不到這個檔案，可能已移動或更名。", true); return; }
+        try
+        {
+            // Only open common media and documents directly. Other types are selected in Explorer.
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            if (locate || ext is not (".jpg" or ".jpeg" or ".png" or ".heic" or ".heif" or ".webp" or ".gif" or ".avif" or
+                ".mp4" or ".mov" or ".m4v" or ".mkv" or ".webm" or ".wav" or ".mp3" or ".m4a" or ".pdf" or ".txt"))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            else
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception) { Notify("無法開啟檔案，請改用「顯示位置」。", true); }
     }
 
     private static UserSettings LoadSettings()
     {
         try
         {
-            if (!File.Exists(SettingsPath)) return new UserSettings(null, null);
-            return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(SettingsPath)) ?? new UserSettings(null, null);
+            if (File.Exists(SettingsPath) && JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(SettingsPath)) is { } saved)
+                return saved;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return new UserSettings(null, null);
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return new(null, null);
     }
 
     private void SaveSettings()
@@ -599,270 +881,54 @@ public sealed class Form1 : Form
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            var settings = new UserSettings(_folderBox.Text, _selectedTheme);
-            var temporaryPath = SettingsPath + ".tmp";
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings));
-            File.Move(temporaryPath, SettingsPath, overwrite: true);
+            var temporary = SettingsPath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new UserSettings(_destination, _theme.Key)));
+            File.Move(temporary, SettingsPath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, "無法儲存偏好設定。資料夾與介面選擇仍可使用，但下次開啟時可能需要重新設定。\r\n\r\n" + ex.Message,
-                "iPhone Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Notify("無法儲存偏好，下次開啟可能要重新選擇。", true);
         }
     }
 
-    private async Task StartServerAsync()
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        try
-        {
-            Directory.CreateDirectory(_folderBox.Text);
-            UpdateOpenFolderButton();
-            var addresses = GetPrivateIpv4Addresses();
-            if (addresses.Count == 0)
-            {
-                MessageBox.Show(this, "找不到可用的私人 IPv4 網路。請先讓電腦連上 Wi-Fi 或區域網路。", "無法啟動接收", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            _pairingCode = Random.Shared.Next(0, 100_000_000).ToString("D8");
-            var urls = await _server.StartAsync(_folderBox.Text, _pairingCode, addresses, _selectedTheme);
-            _addressBox.Text = string.Join(Environment.NewLine, urls);
-            _codeBox.Text = _pairingCode;
-            RenderQrCode(urls[0] + "?code=" + Uri.EscapeDataString(_pairingCode));
-            SetRunning(true);
-            AddActivity(new ReceivedFile("接收服務已啟動", null, DateTime.Now, "掃描 QR Code 會自動連線。"));
-        }
-        catch (Exception ex)
-        {
-            await _server.StopAsync();
-            SetRunning(false);
-            MessageBox.Show(this, "接收服務無法啟動。請確認網路介面與防火牆設定。\r\n\r\n" + ex.Message, "啟動失敗", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private async Task StopServerAsync()
-    {
-        await _server.StopAsync();
-        SetRunning(false);
-        AddActivity(new ReceivedFile("接收服務已停止", null, DateTime.Now, "新的上傳已關閉。"));
-    }
-
-    private void SetRunning(bool running)
-    {
-        _syncingReceiverToggle = true;
-        _receiverToggle.Checked = running;
-        _receiverToggle.AccessibleDescription = running
-            ? "目前正在接收，按一下即可停止接收"
-            : "目前尚未啟動，按一下即可啟動接收";
-        _receiverToggle.Invalidate();
-        _syncingReceiverToggle = false;
-        _chooseFolderButton.Enabled = !running;
-        _folderBox.Enabled = !running;
-        UpdateOpenFolderButton();
-        _copyAddressButton.Enabled = running;
-        _statusLabel.Text = running ? "接收中" : "尚未啟動";
-        _statusLabel.BackColor = running ? Color.FromArgb(225, 245, 237) : _currentPalette.Field;
-        _statusLabel.ForeColor = running ? Color.FromArgb(39, 132, 98) : _currentPalette.Muted;
-        SetTransferCaption(running, false);
-        if (!running)
-        {
-            _addressBox.Clear();
-            _codeBox.Clear();
-            _pairingCode = string.Empty;
-            ClearQrCode();
-        }
-    }
-
-    private void SetTransferCaption(bool accepting, bool sending)
-    {
-        _transferView.SetTheme(_selectedTheme);
-        _transferView.SetSending(sending);
-        _transferHeading.Text = sending ? "傳送中" : accepting ? "等待傳送" : "接收待命";
-        _transferDetail.Text = sending ? "檔案正傳送至這台電腦" : accepting ? "iPhone 已連線，可以選取檔案" : "啟動接收以等待資料";
-    }
-
-    private void RenderQrCode(string value)
-    {
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(value, QRCodeGenerator.ECCLevel.Q);
-        using var qrCode = new QRCode(data);
-        var previous = _qrPreview.Image;
-        _qrPreview.Image = qrCode.GetGraphic(4, Color.Black, Color.White, drawQuietZones: true);
-        _qrPreview.Visible = true;
-        _qrPlaceholder.Visible = false;
-        previous?.Dispose();
-    }
-
-    private void ClearQrCode()
-    {
-        var previous = _qrPreview.Image;
-        _qrPreview.Image = null;
-        _qrPreview.Visible = false;
-        _qrPlaceholder.Visible = true;
-        previous?.Dispose();
-    }
-
-    private void CopyAddress()
-    {
-        var firstUrl = _addressBox.Lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
-        if (!string.IsNullOrEmpty(firstUrl))
-        {
-            Clipboard.SetText(firstUrl);
-            _networkHint.Text = "網址已複製。手機與電腦請保持在同一個私人 Wi-Fi。";
-        }
-    }
-
-    private void AddActivity(ReceivedFile file)
-    {
-        var line = file.SizeDescription is null
-            ? $"{file.Time:HH:mm:ss}  ·  {file.Name}  {file.Details}"
-            : $"{file.Time:HH:mm:ss}  ·  {file.Name}  ({file.SizeDescription})";
-        _activityList.Items.Insert(0, line);
-        _activityFilePaths.Insert(0, file.FilePath);
-        while (_activityList.Items.Count > 100)
-        {
-            _activityList.Items.RemoveAt(_activityList.Items.Count - 1);
-            _activityFilePaths.RemoveAt(_activityFilePaths.Count - 1);
-        }
-    }
-
-    private void OpenSelectedReceivedFile()
-    {
-        var index = _activityList.SelectedIndex;
-        if (index < 0 || index >= _activityFilePaths.Count || _activityFilePaths[index] is not { } filePath) return;
-        if (!File.Exists(filePath))
-        {
-            MessageBox.Show(this, "這個檔案已不在原本的位置。請重新接收或到收件資料夾確認。", "找不到檔案", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "無法開啟檔案：" + ex.Message, "iPhone Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private static List<IPAddress> GetPrivateIpv4Addresses()
-    {
-        var found = new List<(int Priority, IPAddress Address)>();
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-            var priority = adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 0 : 1;
-            foreach (var entry in adapter.GetIPProperties().UnicastAddresses)
-            {
-                var address = entry.Address;
-                if (address.AddressFamily != AddressFamily.InterNetwork || !IsPrivateIpv4(address)) continue;
-                found.Add((priority, address));
-            }
-        }
-        return found.OrderBy(item => item.Priority).Select(item => item.Address).Distinct().ToList();
-    }
-
-    private static bool IsPrivateIpv4(IPAddress address)
-    {
-        var bytes = address.GetAddressBytes();
-        return bytes[0] == 10
-            || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-            || (bytes[0] == 192 && bytes[1] == 168);
-    }
-
-    protected override async void OnFormClosing(FormClosingEventArgs e)
-    {
-        SaveSettings();
-        await _server.StopAsync();
-        ClearQrCode();
         base.OnFormClosing(e);
+        if (_canClose || e.Cancel) return;
+        if (!_busy && !_server.IsRunning) return;
+        e.Cancel = true;
+        if (_closing || (HasTransfers && e.CloseReason == CloseReason.UserClosing && !ConfirmStop())) return;
+        _closing = true;
+        Enabled = false;
+        if (!_busy) BeginInvoke(CloseAfterStop);
     }
 
-    private sealed record UserSettings(string? ReceiveFolder, string? Theme);
-
-    private sealed record ThemePalette(Color Background, Color Surface, Color Text, Color Muted, Color Border, Color Field, Color Accent);
-
-    private sealed class ReceiverToggleSwitch : CheckBox
+    private async void CloseAfterStop()
     {
-        [System.ComponentModel.Browsable(false)]
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public ThemePalette? Palette { get; set; }
-
-        public ReceiverToggleSwitch()
-        {
-            Appearance = Appearance.Button;
-            AutoCheck = true;
-            AutoSize = false;
-            BackColor = Color.Transparent;
-            Cursor = Cursors.Hand;
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = 0;
-            FlatAppearance.MouseDownBackColor = Color.Transparent;
-            FlatAppearance.MouseOverBackColor = Color.Transparent;
-            Text = string.Empty;
-            TabStop = true;
-            UseVisualStyleBackColor = false;
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
-        }
-
-        protected override void OnCheckedChanged(EventArgs e)
-        {
-            base.OnCheckedChanged(e);
-            Invalidate();
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            if (Palette is not { } palette || Height < 8) return;
-
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            var trackHeight = Math.Min(34, Height - 6);
-            var trackWidth = (int)Math.Round(trackHeight * 1.94);
-            var inset = Math.Max(3, trackHeight / 8);
-            var track = new Rectangle(3, (Height - trackHeight) / 2, trackWidth, trackHeight);
-            var trackColor = Checked ? palette.Accent : palette.Border;
-            if (!Enabled) trackColor = Blend(trackColor, palette.Background, 0.48f);
-
-            using (var trackPath = RoundedPath(track, trackHeight / 2))
-            using (var trackBrush = new SolidBrush(trackColor))
-                e.Graphics.FillPath(trackBrush, trackPath);
-
-            var knobSize = trackHeight - inset * 2;
-            var knobX = Checked ? track.Right - knobSize - inset : track.Left + inset;
-            var knob = new Rectangle(knobX, track.Top + inset, knobSize, knobSize);
-            var knobColor = Enabled ? palette.Surface : Blend(palette.Surface, palette.Background, 0.42f);
-            using (var knobBrush = new SolidBrush(knobColor))
-                e.Graphics.FillEllipse(knobBrush, knob);
-
-            var textBounds = new Rectangle(track.Right + 10, 0, Math.Max(0, Width - track.Right - 10), Height);
-            var textColor = Enabled ? palette.Text : palette.Muted;
-            TextRenderer.DrawText(e.Graphics, Checked ? "停止接收" : "啟動接收", Font, textBounds, textColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-
-            if (Focused && ShowFocusCues)
-                ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -2), textColor, palette.Background);
-        }
-
-        private static GraphicsPath RoundedPath(Rectangle rectangle, int radius)
-        {
-            var path = new GraphicsPath();
-            var diameter = radius * 2;
-            path.AddArc(rectangle.Left, rectangle.Top, diameter, diameter, 180, 90);
-            path.AddArc(rectangle.Right - diameter, rectangle.Top, diameter, diameter, 270, 90);
-            path.AddArc(rectangle.Right - diameter, rectangle.Bottom - diameter, diameter, diameter, 0, 90);
-            path.AddArc(rectangle.Left, rectangle.Bottom - diameter, diameter, diameter, 90, 90);
-            path.CloseFigure();
-            return path;
-        }
-
-        private static Color Blend(Color foreground, Color background, float amount)
-        {
-            return Color.FromArgb(
-                (int)(foreground.R + (background.R - foreground.R) * amount),
-                (int)(foreground.G + (background.G - foreground.G) * amount),
-                (int)(foreground.B + (background.B - foreground.B) * amount));
-        }
+        try { await _server.StopAsync(); }
+        catch (Exception ex) { Debug.WriteLine(ex.Message); }
+        _canClose = true;
+        Close();
     }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !IsDisposed)
+        {
+            KeepAwake(false);
+            NetworkChange.NetworkAddressChanged -= AddressChanged;
+            _batchTimer.Dispose();
+            _networkTimer.Dispose();
+            _noticeTimer.Dispose();
+            _networkMenu.Dispose();
+            _tips.Dispose();
+            _brand.Image?.Dispose();
+            _qr.Image?.Dispose();
+            foreach (var f in _fonts) f.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private sealed record NetworkChoice(string Id, string Name, IPAddress Address, bool Wireless, bool Gateway);
+    private sealed record UserSettings(string? ReceiveFolder, string? Theme);
 }

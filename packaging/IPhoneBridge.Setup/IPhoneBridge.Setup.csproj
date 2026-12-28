@@ -1,21 +1,46 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
+    <!-- The bootstrapper must start even if the PC has no modern .NET runtime.
+         Use the .NET Framework already on supported Windows installations. -->
+    <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.3.0</Version>
+    <Product>iPhone Bridge</Product>
+    <Company>floofyfox</Company>
+    <AssemblyTitle>iPhone Bridge 安裝程式</AssemblyTitle>
     <ApplicationIcon>..\..\IPhoneBridge.Windows\Assets\phone-bridge.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <RestoreConfigFile>$(MSBuildProjectDirectory)\..\..\NuGet.Config</RestoreConfigFile>
+    <DefineConstants Condition="'$(Variant)' == 'light'">$(DefineConstants);LIGHT</DefineConstants>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <!-- On machines without the optional 4.8 developer pack, compile against the
+       installed Windows framework with the same Roslyn that builds the app. -->
+  <PropertyGroup Condition="!Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\mscorlib.dll')">
+    <FrameworkPathOverride>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
+    <_TargetFrameworkDirectories>$(FrameworkPathOverride)\</_TargetFrameworkDirectories>
+    <_FullFrameworkReferenceAssemblyPaths>$(FrameworkPathOverride)\</_FullFrameworkReferenceAssemblyPaths>
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="Microsoft.CSharp" />
     <EmbeddedResource Include="$(AppPayloadPath)" LogicalName="IPhoneBridge.Setup.Payload.IPhoneBridge.Windows.exe" />
-    <EmbeddedResource Include="$(AppNoticesPath)" LogicalName="IPhoneBridge.Setup.Payload.third-party-notices.txt" />
-    <EmbeddedResource Include="$(RuntimeRequirementPath)" LogicalName="IPhoneBridge.Setup.Payload.runtime-requirement.txt" />
-    <EmbeddedResource Include="..\..\IPhoneBridge.Windows\Assets\phone-bridge.ico" LogicalName="IPhoneBridge.Setup.Payload.phone-bridge.ico" />
+    <EmbeddedResource Include="$(AppNoticesPath)" LogicalName="IPhoneBridge.Setup.Payload.THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="IPhoneBridge.Setup.Payload.LICENSE" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="IPhoneBridge.Setup.Payload.phone-bridge.ico" />
     <EmbeddedResource Include="..\uninstall.ps1" LogicalName="IPhoneBridge.Setup.Payload.uninstall.ps1" />
   </ItemGroup>
 
+  <Target Name="RequireSetupPayload" BeforeTargets="PrepareForBuild">
+    <Error Condition="('$(Variant)' != 'full' and '$(Variant)' != 'light') or !Exists('$(AppPayloadPath)') or !Exists('$(AppNoticesPath)')"
+           Text="Use packaging\build-installer.ps1 to prepare both application payloads and their license files." />
+  </Target>
 </Project>

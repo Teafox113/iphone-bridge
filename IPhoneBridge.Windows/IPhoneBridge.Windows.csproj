@@ -5,6 +5,10 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Product>iPhone Bridge</Product>
+    <Company>floofyfox</Company>
+    <Version>0.3.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Assets\phone-bridge.ico</ApplicationIcon>
     <RestoreConfigFile>$(MSBuildProjectDirectory)\..\NuGet.Config</RestoreConfigFile>

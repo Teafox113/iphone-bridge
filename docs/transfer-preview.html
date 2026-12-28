@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="clean">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f1f5fb">
+  <meta name="referrer" content="strict-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>iPhone Bridge · 傳送動畫預覽</title>
+  <style>
+    :root {
+      --page:#f1f5fb; --panel:#fff; --ink:#142749; --muted:#526682; --line:#dbe4f1;
+      --accent:#285dea; --on-accent:#fff; --tint:#edf3ff; --art:#9fbcff; --sun:#ffb857;
+      --good:#0b7157; --good-bg:#def6ec; --error:#ad343d; --error-bg:#fff0ee;
+      --shadow:0 12px 36px #203f770c,0 2px 4px #203f7705;
+      --radius:24px; --corner:15px; --outline:1px; --press:scale(.975);
+      --rain-bg:#e9f0ff; --rain:#517cbf; --rain-head:#173e98;
+      color-scheme:light;
+      font:100%/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+      background:var(--page); color:var(--ink); -webkit-text-size-adjust:100%;
+    }
+    :root[data-theme="studio"] {
+      color-scheme:dark;
+      --page:#0e141b; --panel:#161f29; --ink:#f2f6fa; --muted:#a5b6c7; --line:#30404f;
+      --accent:#5ee1c2; --on-accent:#0d2822; --tint:#17362f; --art:#388c7d; --sun:#b3fbea;
+      --good:#69ebc9; --good-bg:#183d35; --error:#ffaaa2; --error-bg:#412729;
+      --shadow:0 12px 32px #0002; --radius:18px; --corner:11px;
+      --rain-bg:#091a17; --rain:#4fcea1; --rain-head:#d0ffea;
+    }
+    :root[data-theme="warm"] {
+      --page:#f5f2eb; --panel:#fffdf7; --ink:#253b31; --muted:#626e60; --line:#e0e1d2;
+      --accent:#426c4d; --on-accent:#fff; --tint:#e8efdf; --art:#afc69d; --sun:#e2a054;
+      --good:#386042; --good-bg:#e4f0da; --error:#a23729; --error-bg:#ffe9de;
+      --shadow:0 12px 32px #5142200d; --radius:28px; --corner:18px;
+      --rain-bg:#f4eddb; --rain:#738652; --rain-head:#92552f;
+    }
+    :root[data-theme="gba"] {
+      --page:#abbc94; --panel:#c2d1a9; --ink:#1b3026; --muted:#394e35; --line:#41583c;
+      --accent:#2e4933; --on-accent:#e5f1c4; --tint:#afc698; --art:#859e6d; --sun:#426539;
+      --good:#e5f1c4; --good-bg:#355434; --error:#502311; --error-bg:#e1c38a;
+      --shadow:4px 4px 0 var(--ink); --radius:3px; --corner:2px; --outline:2px;
+      --press:translate(2px,2px); --rain-bg:#203125; --rain:#829f5b; --rain-head:#e3f5ad;
+      font-family:Consolas,"Lucida Console",monospace;
+    }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body,p,h1,h2,ul,ol { margin:0; }
+    body {
+      padding:24px 16px;
+      padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    }
+    button,input { font:inherit; color:inherit; }
+    button,summary { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    button { border:0; background:none; padding:0; font-weight:650; transition:transform .16s ease,background-color .2s,border-color .2s; }
+    button:disabled { cursor:default; opacity:.55; }
+    button:enabled:active { transform:var(--press); }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    svg { display:block; flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .symbols { position:absolute; width:0; height:0; }
+    .app { max-width:480px; margin:auto; }
+    .between,.brand,.status,.themes,.theme-controls,.row,.controls,.file { display:flex; align-items:center; }
+    .between { justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .brand { gap:10px; font-size:1.2rem; font-weight:760; letter-spacing:-.045em; }
+    .brand svg { width:38px; height:38px; border-radius:12px; background:var(--accent); color:var(--on-accent); }
+    .status { gap:8px; border-radius:40px; background:var(--panel); padding:6px 12px; color:var(--muted); font-size:.8rem; font-weight:650; }
+    .status::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
+    .status.online { background:var(--good-bg); color:var(--good); }
+    .themes,.theme-controls { gap:8px; }
+    .themes { margin:15px 0 17px; font-size:.85rem; font-weight:650; flex-wrap:wrap; }
+    .theme-controls { margin-left:auto; gap:4px; }
+    #theme-name { color:var(--muted); font-weight:450; }
+    .theme-option { display:grid; place-items:center; min-width:44px; min-height:44px; }
+    .theme-option span {
+      display:grid; place-items:center; width:36px; height:36px; border-radius:10px;
+      font:700 .82rem ui-monospace,Consolas,monospace; border:1px solid #a2afc455;
+      transition:box-shadow .17s,transform .17s;
+    }
+    .theme-option[data-theme="clean"] span { background:#fff; color:#285dea; }
+    .theme-option[data-theme="studio"] span { background:#15202a; color:#70efd3; }
+    .theme-option[data-theme="warm"] span { background:#fffbef; color:#41654b; }
+    .theme-option[data-theme="gba"] span { background:#b3c89a; color:#1b3026; border-radius:2px; }
+    .theme-option[aria-pressed="true"] span { box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--accent); }
+    .card { background:var(--panel); padding:clamp(16px,5vw,24px); border:var(--outline) solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .card,.status,:root { transition:background-color .22s,color .22s,border-color .22s; }
+
+    body { min-height:100vh; min-height:100dvh; display:grid; align-items:center; }
+    .app { width:100%; max-width:432px; }
+    .card { padding:clamp(16px, 5vw, 22px); }
+    .panel-title { font-size:1.1rem; letter-spacing:-.02em; }
+    .label { font-size:.82rem; color:var(--muted); }
+    .stage {
+      margin:16px 0 18px;
+      display:grid; place-items:center; position:relative; isolation:isolate; overflow:hidden;
+      padding:14px 0; background:var(--rain-bg); color:var(--rain-head);
+      border-radius:var(--corner); border:var(--outline) solid var(--line);
+    }
+    .stage::before {
+      content:""; position:absolute; inset:0; opacity:.34; z-index:-1;
+      background-image:radial-gradient(var(--rain) 1px,transparent 1px);
+      background-size:14px 14px; background-position:center;
+      mask-image:linear-gradient(90deg,#000,transparent 34%,transparent 66%,#000);
+    }
+    .stage::after {
+      content:""; position:absolute; inset:12px; z-index:-1; opacity:.5;
+      background:linear-gradient(currentColor,currentColor) 0 0/10px 2px,
+        linear-gradient(currentColor,currentColor) 0 0/2px 10px,
+        linear-gradient(currentColor,currentColor) 100% 0/10px 2px,
+        linear-gradient(currentColor,currentColor) 100% 0/2px 10px,
+        linear-gradient(currentColor,currentColor) 0 100%/10px 2px,
+        linear-gradient(currentColor,currentColor) 0 100%/2px 10px,
+        linear-gradient(currentColor,currentColor) 100% 100%/10px 2px,
+        linear-gradient(currentColor,currentColor) 100% 100%/2px 10px;
+      background-repeat:no-repeat;
+    }
+    #pixel-anim { width:150px; height:150px; image-rendering:pixelated; }
+    .row { gap:12px; padding-bottom:16px; border-bottom:1px solid var(--line); }
+    .art { color:var(--accent); width:48px; height:42px; }
+    .file { display:block; min-width:0; flex:1; }
+    .file b { display:block; font-size:.93rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .file .label { display:block; font-size:.8rem; margin-top:2px; }
+    output { color:var(--accent); font-size:1.5rem; font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+    .progress { margin:14px 0 8px; }
+    .progress label { font-size:.89rem; font-weight:650; }
+    .progress .label { font-variant-numeric:tabular-nums; }
+    input[type="range"] {
+      --fill:35%; cursor:pointer; display:block; width:100%; height:44px; margin:0;
+      appearance:none; -webkit-appearance:none; background:none; accent-color:var(--accent);
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height:8px; border-radius:var(--corner);
+      background:linear-gradient(to right,var(--accent) var(--fill),var(--line) var(--fill));
+    }
+    input[type="range"]::-moz-range-track {
+      height:8px; border-radius:var(--corner);
+      background:linear-gradient(to right,var(--accent) var(--fill),var(--line) var(--fill));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance:none; width:22px; height:22px; margin-top:-7px;
+      background:var(--accent); border:3px solid var(--panel); border-radius:var(--corner);
+      box-shadow:0 0 0 1px var(--accent), 0 2px 6px #11275426;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width:16px; height:16px; background:var(--accent); border:3px solid var(--panel);
+      border-radius:var(--corner); box-shadow:0 0 0 1px var(--accent), 0 2px 6px #11275426;
+    }
+    .controls { gap:9px; }
+    .controls button {
+      color:var(--accent); background:var(--tint); border-radius:var(--corner);
+      min-height:48px; padding:10px 6px; font-size:.95rem; flex:1;
+      display:flex; align-items:center; justify-content:center; gap:6px;
+    }
+    #play { flex:1.5; background:var(--accent); color:var(--on-accent); }
+    #play svg { width:19px; height:19px; fill:currentColor; stroke:none; }
+    .note,.creator { text-align:center; color:var(--muted); font-size:.82rem; }
+    .note { margin:18px 0 8px; }
+    .creator { font-weight:650; font-size:.74rem; letter-spacing:.045em; }
+    [data-theme="gba"] :is(.theme-option span,.status,.brand svg) { border-radius:2px; }
+    [data-theme="gba"] .controls button { box-shadow:2px 2px 0 var(--ink); border:2px solid var(--ink); }
+    [data-theme="gba"] .controls button:active { box-shadow:none; }
+    [data-theme="gba"] svg { shape-rendering:crispEdges; }
+    @media(hover:hover) {
+      .controls button:hover { filter:brightness(1.06); }
+      .theme-option:hover span { transform:translateY(-1px); }
+    }
+    @media(max-width:365px) {
+      body { padding-inline:12px; }
+      .brand { font-size:1.08rem; gap:6px; }
+      .brand svg { width:32px; height:32px; }
+      #theme-name { display:none; }
+      .controls { gap:6px; }
+      .controls button { font-size:.88rem; }
+    }
+    @media(max-height:700px) {
+      body { padding-top:16px; padding-bottom:16px; }
+      .themes { margin:10px 0 12px; }
+      .stage { padding:6px 0; margin:12px 0; }
+      #pixel-anim { width:100px; height:100px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation:none !important; transition:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="surface" data-theme="clean">
+    <header class="between">
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="5.5" y="6.5" width="14" height="27" rx="3"/>
+          <path d="M11 30h3m10-4h10V11H24m4 15v4m-4 0h8"/>
+          <path d="M12 18h15m-4-4 4 4-4 4" stroke="var(--accent)" stroke-width="6"/>
+          <path d="M12 18h15m-4-4 4 4-4 4" stroke-width="2.2"/>
+        </svg>
+        iPhone Bridge
+      </div>
+      <span class="status">離線示範</span>
+    </header>
+    <nav class="themes" aria-label="介面風格">
+      <span>介面</span><span id="theme-name">清爽原生</span>
+      <div class="theme-controls">
+        <button class="theme-option" type="button" data-theme="clean" title="清爽原生" aria-label="01 清爽原生" aria-pressed="true"><span>01</span></button>
+        <button class="theme-option" type="button" data-theme="studio" title="深色工作台" aria-label="02 深色工作台" aria-pressed="false"><span>02</span></button>
+        <button class="theme-option" type="button" data-theme="warm" title="暖白效率" aria-label="03 暖白效率" aria-pressed="false"><span>03</span></button>
+        <button class="theme-option" type="button" data-theme="gba" title="GBA 像素" aria-label="04 GBA 像素掌機" aria-pressed="false"><span>04</span></button>
+      </div>
+    </nav>
+    <section class="card" id="transfer-panel" aria-labelledby="title">
+      <div class="between">
+        <h1 class="panel-title" id="title">傳送動畫預覽</h1>
+        <span class="status online" id="state" role="status">傳送中</span>
+      </div>
+      <div class="stage">
+        <canvas id="pixel-anim" width="100" height="100" aria-hidden="true"></canvas>
+      </div>
+      <div class="row">
+        <svg class="art" viewBox="0 0 56 46" aria-hidden="true">
+          <rect x="6" y="6" width="40" height="32" rx="5" fill="var(--art)" stroke="none" transform="rotate(-12 26 22)"/>
+          <rect x="10" y="9" width="42" height="33" rx="5" fill="var(--panel)"/>
+          <circle cx="40" cy="18" r="4" fill="var(--sun)" stroke="none"/>
+          <path d="M14 35 24 19l11 11 5-4 8 11H14z" fill="var(--art)" stroke="none"/>
+          <path d="M14 36 23 26l7 7 6-5 8 10H14z" fill="var(--accent)" stroke="none"/>
+        </svg>
+        <div class="file">
+          <b>海邊的午後.jpg</b>
+          <span class="label" id="route">手機 → Windows PC</span>
+        </div>
+        <output id="percent" for="progress" aria-live="off">35%</output>
+      </div>
+      <div class="progress">
+        <div class="between">
+          <label for="progress">拖曳調整進度</label>
+          <span class="label">0 – 100%</span>
+        </div>
+        <input id="progress" type="range" min="0" max="100" step="1" value="35">
+      </div>
+      <div class="controls">
+        <button id="wait" type="button">等待</button>
+        <button id="play" type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path id="glyph"/></svg>
+          <span id="play-text">播放</span>
+        </button>
+        <button id="finish" type="button">完成</button>
+      </div>
+    </section>
+    <p class="note">這是離線示範，不會連線、讀取或傳送檔案。</p>
+    <footer class="creator">BY floofyfox</footer>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+      const el = id => document.getElementById(id);
+      const ui = el('surface');
+      const transfer = el('transfer-panel');
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      const slider = el('progress');
+      const themes = Array.from(document.querySelectorAll('.theme-option'));
+      let activeUpload = !motion.matches;
+      let batchPercent = Number(slider.value);
+      let progressTimer;
+
+      // Same 50 × 50 drawing as the mobile interface, enlarged for the offline preview.
+      const canvas = el('pixel-anim');
+      const ctx = canvas.getContext('2d');
+      const rainStyles = {
+        clean: { columns:4, length:4, speed:1.6, chars:'01' },
+        studio:{ columns:5, length:6, speed:2.8, chars:'01ACEF+-<>/' },
+        warm:  { columns:4, length:3, speed:1.2, chars:'01:;_+=.' },
+        gba:   { columns:4, length:5, speed:2, chars:'01' }
+      };
+      const pixels = [['111','101','101','101','111'], ['010','110','010','010','111']];
+      const tubeStyles = {
+        clean: ['#24458b','#f9fdff','#3377ef','#80d4ff','#fff'],
+        studio:['#73cfbc','#15392f','#10aa8b','#60f3ca','#dbfff3'],
+        warm:  ['#415b3a','#fffcef','#da8937','#ffca60','#fff4c8'],
+        gba:   ['#bfda94','#2a432d','#7fa45b','#b3d577','#e3f5ad']
+      };
+      let tileTimer;
+      let frame = 18;
+      // Each logical pixel occupies two CSS pixels. The last liquid row is reserved for acknowledgement.
+      function drawTube(theme) {
+        const [ink,glass,liquid,surface,shine] = tubeStyles[theme];
+        const full = batchPercent === 100;
+        const level = full ? 7 : 21 - Math.floor(batchPercent * 14 / 100);
+        const block = (x,y,w,h,color) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(x*2,y*2,w*2,h*2);
+        };
+        block(7,5,11,3,ink);
+        block(8,7,9,14,ink);
+        block(9,21,7,1,ink);
+        block(10,22,5,1,ink);
+        block(8,6,9,1,glass);
+        block(9,7,7,13,glass);
+        block(10,20,5,1,glass);
+        block(11,21,3,1,glass);
+        if (batchPercent > 0) {
+          if (level < 20) block(9,level,7,20-level,liquid);
+          if (level <= 20) block(10,20,5,1,liquid);
+          block(11,21,3,1,liquid);
+          const inset = Math.max(0,level-19);
+          block(9+inset,level,7-2*inset,1,surface);
+          if (level < 17) {
+            block(13,18,1,1,surface);
+            block(11,16,1,1,shine);
+          }
+        }
+        block(10,8,1,6,shine);
+        for (let i = 0; i < 5; i++) block(i%2 ? 15 : 14,8+i*2,i%2 ? 1 : 2,1,ink);
+        if (full) {
+          block(17,14,6,6,ink);
+          block(18,16,1,1,glass);
+          block(19,17,1,1,glass);
+          block(20,16,1,1,glass);
+          block(21,15,1,1,glass);
+          block(4,9,3,1,surface);
+          block(5,8,1,3,surface);
+          block(18,2,3,1,surface);
+          block(19,1,1,3,surface);
+          return;
+        }
+        const tick = motion.matches ? 0 : frame % 14;
+        if (tick < 11) {
+          const y = Math.floor((level-4) * (tick/10) ** 2);
+          block(12,y,1,3,liquid);
+          block(11,y+2,3,2,liquid);
+          block(11,y+2,1,1,surface);
+        } else {
+          block(11,level-1,3,1,surface);
+          block(10,level-3,1,1,liquid);
+          block(14,level-2,1,1,liquid);
+        }
+      }
+      function updateTile() {
+        clearTimeout(tileTimer);
+        if (!ctx || document.hidden || transfer.hidden) return;
+        const style = getComputedStyle(ui);
+        const theme = ui.dataset.theme;
+        const settings = rainStyles[theme];
+        const head = style.getPropertyValue('--rain-head').trim();
+        const tail = style.getPropertyValue('--rain').trim();
+        const background = style.getPropertyValue('--rain-bg').trim();
+        ctx.setTransform(2,0,0,2,0,0);
+        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.textBaseline = 'top';
+
+        function draw() {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = background;
+          ctx.fillRect(0,0,50,50);
+          if (batchPercent !== null) {
+            drawTube(theme);
+            if (!motion.matches && activeUpload && batchPercent < 100) {
+              frame++;
+              tileTimer = setTimeout(draw,75);
+            }
+            return;
+          }
+          for (let i = 0; i < settings.columns; i++) {
+            const x = Math.floor((i + .5) * 50 / settings.columns) - 3;
+            const cycle = 50 + settings.length * 11;
+            const lead = Math.floor((frame * (settings.speed + i * .15) + i * 31) % cycle);
+            for (let j = 0; j < settings.length; j++) {
+              const y = lead - j * 11;
+              if (y < -10 || y >= 50) continue;
+              ctx.globalAlpha = j === 0 ? 1 : Math.max(.24, .88 - j * .12);
+              ctx.fillStyle = j === 0 ? head : tail;
+              const digit = settings.chars[(Math.floor(frame / 4) + i * 11 + j * 3) % settings.chars.length];
+              if (theme === 'gba') {
+                pixels[digit].forEach((row, r) => {
+                  for (let c = 0; c < row.length; c++) if (row[c] === '1') ctx.fillRect(x + c * 2, y + r * 2, 2, 2);
+                });
+              } else {
+                ctx.fillText(digit, x, y);
+                if (theme === 'warm' && j === 0) ctx.fillRect(x + 6, y + 2, 2, 2);
+              }
+            }
+          }
+          if (motion.matches) return;
+          frame++;
+          tileTimer = setTimeout(draw,115);
+        }
+        draw();
+      }
+
+      function displayProgress() {
+        const amount = batchPercent ?? 0;
+        slider.value = amount;
+        slider.style.setProperty('--fill', amount + '%');
+        el('percent').textContent = amount + '%';
+      }
+      function updatePreview() {
+        clearInterval(progressTimer);
+        const waiting = batchPercent === null;
+        const done = batchPercent === 100;
+        const state = el('state');
+        state.textContent = waiting ? '等待傳送' : done ? '傳送完成' : activeUpload ? '傳送中' : '預覽暫停';
+        state.classList.toggle('online',activeUpload || done);
+        el('route').textContent = done ? '示範收件完成' : '手機 → Windows PC';
+        el('play-text').textContent = activeUpload ? '暫停' : done ? '重播' : '播放';
+        el('glyph').setAttribute('d',activeUpload ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2 18 10 5 18z');
+        displayProgress();
+        updateTile();
+        if (activeUpload && !document.hidden) {
+          progressTimer = setInterval(() => {
+            batchPercent++;
+            displayProgress();
+            if (batchPercent >= 100) {
+              activeUpload = false;
+              updatePreview();
+            } else if (motion.matches) {
+              updateTile();
+            }
+          },180);
+        }
+      }
+      function seek(value) {
+        activeUpload = false;
+        batchPercent = value;
+        updatePreview();
+      }
+      slider.addEventListener('input', () => seek(Number(slider.value)));
+      el('wait').addEventListener('click', () => seek(null));
+      el('finish').addEventListener('click', () => seek(100));
+      el('play').addEventListener('click', () => {
+        if (batchPercent === null || batchPercent === 100) batchPercent = 0;
+        activeUpload = !activeUpload;
+        updatePreview();
+      });
+      themes.forEach(button => button.addEventListener('click', () => {
+        document.documentElement.dataset.theme = ui.dataset.theme = button.dataset.theme;
+        themes.forEach(option => option.setAttribute('aria-pressed',String(option === button)));
+        el('theme-name').textContent = button.title;
+        document.querySelector('meta[name="theme-color"]').content = getComputedStyle(ui).getPropertyValue('--page').trim();
+        updateTile();
+      }));
+      function motionChanged() {
+        if (motion.matches) activeUpload = false;
+        updatePreview();
+      }
+      if (motion.addEventListener) motion.addEventListener('change',motionChanged);
+      else motion.addListener(motionChanged);
+      document.addEventListener('visibilitychange',updatePreview);
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>

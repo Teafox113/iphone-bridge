@@ -1,20 +1,51 @@
-# Phone Bridge
+# iPhone Bridge
 
-本工具可將手機中的照片、影片與檔案，透過私人 Wi-Fi 傳送到 Windows 電腦。手機僅須使用瀏覽器連線，不需要安裝App。
+在同一個私人 Wi-Fi 下，讓 iPhone、Android 與 Windows 雙向傳檔。**電腦開啟接收，手機掃碼就能傳。** 支援拍照即傳、大型影片續傳，以及從電腦下載指定檔案。手機只要瀏覽器，無須安裝 App 或註冊帳號。
 
-> 本專案仍在開發中。Android Chrome 的選取與上傳流程已加入，尚未完成實體 Android 裝置驗證。如有問題請於issue通知。
+## 下載 Windows x64 版本
 
-## 下載與安裝
+直接點選下方任一版本，或到 [GitHub 最新發行版](https://github.com/Teafox113/iphone-bridge/releases/latest) 查看更新內容與 SHA-256。一般使用者無須下載原始碼或自行建置。
 
-提供完整免依賴版與輕量版兩種安裝檔；一般使用者不需要建置專案。
+| 版本 | 適合誰 | 如何開啟 |
+| --- | --- | --- |
+| [免安裝版 ZIP](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Portable-x64.zip) | 想直接使用，或偶爾才傳檔 | 完整解壓縮，雙擊 `IPhoneBridge.Windows.exe`。已內含 .NET 10 |
+| [完整安裝版](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64.exe) | 想從開始功能表啟動 | 執行安裝檔，內含 .NET 10 |
+| [輕量安裝版](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64-Light.exe) | 電腦已有 .NET 10 x64 | 安裝器會檢查 .NET Desktop Runtime 和 ASP.NET Core Runtime，缺少時提供[微軟下載頁](https://dotnet.microsoft.com/zh-tw/download/dotnet/10.0)及重新檢查按鈕 |
 
-1. **完整免依賴版**：[下載 Windows x64 安裝檔](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64.exe)。不需要預先安裝 .NET，檔案較大。
-2. **輕量版**：[下載 Windows x64 輕量安裝檔](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64-Light.exe)。安裝程式會先檢查 .NET 10；若缺少，會指引安裝 .NET Desktop Runtime 與 ASP.NET Core Runtime（x64）。
-3. 下載後執行安裝檔，依照畫面完成安裝，再從 Windows「開始」功能表開啟 **iPhone Bridge**。
+兩種安裝檔都使用 .NET Framework 4.8，安裝到目前 Windows 帳號。請先關閉舊程式，更新或切換安裝版本會沿用同一位置與捷徑。免安裝版獨立執行，與安裝版共用收件資料夾和風格偏好，詳見[免安裝版說明](packaging/README-Portable.txt)。
 
-安裝程式會安裝到目前 Windows 帳號，並建立開始功能表捷徑與解除安裝項目。程式目前提供 Windows x64 版本。
+## 第一次傳檔
 
-## 使用介面
+1. 手機和電腦連上同一個可信任的私人 Wi-Fi。電腦也可以用網路線接到同一路由器。
+2. 在 Windows 的「收件資料夾」按「變更」選擇儲存位置。接著撥開「啟動接收」。若防火牆詢問，僅允許私人網路。
+3. 用手機相機掃描 QR Code，建議在 iPhone Safari 或 Android Chrome 開啟。點電腦上的 QR Code 可以放大。也能在瀏覽器輸入畫面上的完整網址，再填入 8 位數連線碼。
+4. 手機按「傳到電腦」，選「照片與影片」或「瀏覽檔案」，可分次加入和移除項目。按「傳送」後保持頁面在前景，直到顯示「電腦已儲存」。Windows 按「開啟資料夾」即可查看。
+5. 連線後，QR Code 會自動收合。需要配對另一台手機時可按「顯示 QR」。用完請撥回「停止接收」，本次連線碼、配對、分享與續傳暫存會一併失效。
+
+> 區網傳輸採用 **HTTP，內容未加密**。請只在可信任的私人網路使用，不要開放路由器連接埠轉發或公開 QR Code 和連線碼。本次所有已配對的裝置都能上傳檔案及下載電腦分享中的項目。開啟檔案前請確認來源。
+
+## 三種常用操作
+
+| 想做什麼 | 操作 |
+| --- | --- |
+| 傳大型影片 | 手機選檔後傳送，單檔上限 **64 GiB**。超過 4 MiB 會自動分段，可按「暫停傳送」，再按「繼續傳送」 |
+| 電腦傳給手機 | Windows 按「傳到手機」，選擇或拖入檔案，確認後在手機按「從電腦接收」→「下載」。若清單尚未更新，請按「重新整理」 |
+| 手機拍照直接傳回電腦 | 手機按「拍照即傳」，拍好確認後只送這一張，原有待傳清單會保留。部分裝置會開啟選檔視窗，選定照片後也會立即傳送。想先預覽請用「照片與影片」 |
+
+電腦每次最多分享 50 個一般檔案，所有本次配對的手機都能下載，包括後來才掃碼的手機。手機無法瀏覽電腦資料夾。分享期間原檔會維持唯讀，編輯前請先按「撤回選取」或「全部撤回」。撤回會中斷相關下載，原檔和已下載完成的副本都會保留。手機下載位置與進度請查看瀏覽器的下載項目。
+
+## 介面與傳送進度
+
+![四款介面的像素試管水位與完成狀態示意](docs/transfer-themes.gif)
+
+上圖為放大的動畫示意。開啟[離線互動預覽檔](docs/transfer-preview.html)可切換風格、拖曳進度與重播。若在 GitHub 頁面看到原始碼，請先下載該 HTML 檔再開啟。預覽不連線也不讀取檔案。
+
+- 電腦與手機都有 01 清爽原生、02 深色工作台、03 暖白效率與 04 GBA 像素掌機。掃碼配對時會套用電腦當時選擇的風格，之後手機可自行切換。
+- 試管水位表示整批進度。**電腦確認寫入最後一個檔案後，才顯示 100%。** 多台手機同時上傳時，Windows 顯示正在接收的數量，各手機顯示各自的進度。
+- 「最近收到」保留本次開啟程式後最近 100 筆檔案。雙擊或按 Enter 可開啟常用媒體、PDF 與文字檔，其餘類型會在檔案總管中選取。按 Ctrl + Enter 可直接顯示位置。
+
+<details>
+<summary>查看 v0.1.x 的 Windows 與手機截圖（舊版）</summary>
 
 ### Windows 桌面
 
@@ -22,7 +53,7 @@
 
 ### 手機端四種皮膚
 
-以下為手機端連線後、等待傳送時的介面示意；Windows 與手機網頁可切換相同的四種皮膚。
+Windows 與手機網頁可切換相同的四款介面。
 
 | 01 清爽原生 | 02 深色工作台 |
 | --- | --- |
@@ -30,82 +61,40 @@
 | 03 暖白效率 | 04 GBA 像素掌機 |
 | <img src="docs/screenshots/mobile-warm.png" alt="暖白效率皮膚的手機傳輸頁面" width="320"> | <img src="docs/screenshots/mobile-gba.png" alt="GBA 像素皮膚的手機傳輸頁面" width="320"> |
 
-## 功能
+</details>
 
-- Windows 桌面接收程式，可選擇檔案儲存資料夾並查看最近收到的檔案。
-- 自動記住上次選擇的收件資料夾與介面風格，並可一鍵開啟收件資料夾。
-- 最近收到的檔案可在 Windows 清單中雙擊開啟。
-- 啟動接收後顯示 QR Code、本機網址與本次 8 位連線碼。
-- 手機瀏覽器支援選取多張照片、影片或一般檔案，並顯示傳輸進度。
-- Android 手機提供「照片／影片」及「瀏覽檔案」兩種選取入口，可分次加入待傳清單。
-- 傳輸中斷時，可重試尚未完成的檔案；已成功收到的檔案會保留在電腦。
-- 檔案名稱會安全處理；遇到同名檔案時自動加上序號，避免覆寫。
-- Windows 與手機網頁可使用四種介面：清爽原生、深色工作台、暖白效率、GBA 像素風格。
+## 常見問題
 
-## 使用方式
+### 手機可以鎖屏或切換到其他 App 嗎？
 
-1. 從 Windows「開始」功能表開啟 **iPhone Bridge**，選擇接收資料夾並按「啟動接收」。
-2. 確認 Windows 電腦和手機連在同一個可互相通訊的私人 Wi-Fi。
-3. 用手機相機掃描 Windows 顯示的 QR Code。也可以在手機瀏覽器開啟本機網址，再輸入 8 位連線碼。
-4. 連線後，選取照片／影片或瀏覽手機中的檔案，再按傳送。
-5. 收到的檔案會存入 Windows 設定的資料夾。按「停止接收」會關閉本次連線。
+傳送大檔建議留在原頁。瀏覽器可能暫停背景頁面，甚至回收分頁。一般區網 HTTP 網址無法啟用自動亮屏。若瀏覽器允許 [Screen Wake Lock](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API)，網頁會在傳送時要求亮屏，完成或中斷後釋放。畫面會顯示實際狀態。
 
-### Android 手機
+- iPhone 可暫時延長「設定 → 螢幕顯示與亮度 → 自動鎖定」。
+- Android 可在設定搜尋「螢幕逾時」或「休眠」。傳完記得恢復原設定。
+- Windows 會在接收檔案期間[要求系統避免自動睡眠](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate)。請避免手動睡眠或闔上筆電。
 
-建議使用最新版 Chrome。按「選取照片／影片」開啟手機媒體選取器；文件或其他檔案請按「瀏覽檔案」。傳送大型檔案時，請保持瀏覽器頁面開啟並留在前景；手機切換 App、鎖定螢幕或回收瀏覽器頁面時，系統可能暫停或中止傳輸。
+### 斷線或中途停止怎麼辦？
 
-### 使用條件
+**請保留手機原分頁和同一次配對，保持 Windows 接收開啟。** 短暫斷線會自動重試最多三次。恢復 Wi-Fi 後也可按「繼續傳送」。大檔按每段 4 MiB 傳送，從電腦已確認的位置繼續。閒置 30 分鐘後會清除未完成的暫存，屆時該檔需重新傳送。
 
-- Windows 電腦與手機必須連到同一個私人區域網路。訪客 Wi-Fi 或路由器的「用戶端隔離」設定可能阻止裝置互相連線。
-- 第一次啟動時，Windows 防火牆可能詢問是否允許存取；請只對信任的私人網路開放。
-- 單一檔案上限為 2 GB。失敗檔案重試時會從頭重新傳送，目前尚未支援單一檔案的分塊續傳。
+4 MiB 以下的檔案重試時會先查詢收件紀錄，如果已確認儲存就跳過。已成功的檔案會保留，重名檔案會加上序號。續傳目前適用於手機傳到電腦，反向下載由手機瀏覽器管理。
 
-## 開發者資訊
+若重新整理、關閉分頁、重開接收，或電腦已切換網路，請先查看電腦的「最近收到」，重新掃碼並只選缺少的檔案。重新選檔視為新的傳送。手動移除待傳項目、解除配對或停止接收會清除對應的未完成暫存。
 
-### 從原始碼建置
+### 掃碼後找不到電腦？
 
-需要 Windows 電腦與 .NET 10 SDK。一般使用者請依照上方「下載與安裝」取得安裝程式。
+確認手機和電腦能在同一網路互通。訪客 Wi-Fi、裝置隔離或選錯網卡都可能造成連線失敗。電腦有多張網卡時，停止接收後點選顯示 IP 的列，切換到與手機相通的網路，重新啟動並掃新碼。若原網卡或位址消失，程式會停止接收。
 
-在專案根目錄開啟 PowerShell，同步建置完整免依賴版與輕量版安裝檔：
+### 如何變更儲存位置？
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packaging\build-installer.ps1
-```
+先停止接收，再按「變更」。已接收的檔案會留在原處。設定儲存在 `%APPDATA%\floofyfox\Phone Bridge\settings.json`。免安裝版可在關閉程式後移除解壓縮的檔案，若選擇該處收件，請先移出收到的檔案。
 
-建置完成後會在 `release` 資料夾產生 `IPhoneBridge-Setup-x64.exe` 與 `IPhoneBridge-Setup-x64-Light.exe`。兩種安裝程式都會安裝到目前 Windows 帳號的應用程式資料夾並建立開始功能表捷徑。
+## 開發進度
 
-## 技術架構
+v0.3.0 採用 C#、WinForms、ASP.NET Core / Kestrel、QRCoder 和內嵌的[手機網頁](web/index.html)。[本機傳輸檢查](tools/TransferChecks/)涵蓋分塊重試、下載與收件保護。iPhone、Android 實機與 Windows 安裝升級仍待完整驗證，執行檔尚未數位簽章。
 
-- **Windows 桌面程式**：C#、WinForms、.NET 10
-- **本機接收服務**：ASP.NET Core / Kestrel
-- **手機端**：HTML、CSS、JavaScript；使用 iPhone Safari 或 Android Chrome 的系統檔案選取器
-- **QR Code**：QRCoder
-- **傳輸方式**：區域網路 HTTP，逐檔上傳至 Windows 接收服務
+可查看[後續功能評估](docs/ROADMAP.md)或[回報 Issue](https://github.com/Teafox113/iphone-bridge/issues)。附圖請遮住網址、QR Code、連線碼與私人檔名。
 
-## 隱私與安全
+## 作者與授權
 
-- 接收服務僅綁定電腦的私人 IPv4 網路介面，不提供雲端或公網傳輸。
-- 連線使用本次連線碼及工作階段憑證；停止接收後，連線碼與憑證會失效。
-- 目前使用 HTTP，區域網路上的傳輸內容尚未加密。請只在信任的私人 Wi-Fi 使用，不要透過公用 Wi-Fi、路由器連接埠轉發或不受信任的網路分享檔案。
-- 請在傳送前確認 Windows 顯示的接收狀態與儲存位置。
-
-## 目前限制與後續方向
-
-- 目前使用 Wi-Fi 傳檔，藍牙功能開發中。
-- 長時間或背景傳輸沒有保證；手機瀏覽器可能受系統省電與頁面回收影響。
-- Android 瀏覽器與不同廠牌的檔案選取器行為可能不同，Android 實機相容性仍待驗證。
-- 後續可評估檔案分塊續傳、傳輸加密、Android 實機測試與安裝式網頁體驗。
-
-## 專案檔案
-
-- Windows 程式：[`IPhoneBridge.Windows`](./IPhoneBridge.Windows/)
-- 手機網頁：[`web/index.html`](./web/index.html)
-- 風格預覽：[`design-preview.html`](./design-preview.html)
-
-## 作者
-
-BY floofyfox
-
-## 授權
-
-本專案採用 [MIT License](./LICENSE)。
+BY floofyfox · [MIT License](LICENSE)

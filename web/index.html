@@ -1,506 +1,1360 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="clean">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f9fc">
+  <meta name="theme-color" content="#f1f5fb">
+  <meta name="referrer" content="strict-origin">
   <title>iPhone Bridge</title>
   <style>
-    :root { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; color:#1c2941; background:#f1f4f9; font-synthesis:none; }
+    :root {
+      --page:#f1f5fb; --panel:#fff; --ink:#142749; --muted:#526682; --line:#dbe4f1;
+      --accent:#285dea; --on-accent:#fff; --tint:#edf3ff; --art:#9fbcff; --sun:#ffb857;
+      --good:#0b7157; --good-bg:#def6ec; --error:#ad343d; --error-bg:#fff0ee;
+      --shadow:0 12px 36px #203f770c,0 2px 4px #203f7705;
+      --radius:24px; --corner:15px; --outline:1px; --press:scale(.975);
+      --rain-bg:#e9f0ff; --rain:#517cbf; --rain-head:#173e98;
+      color-scheme:light;
+      font:100%/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+      background:var(--page); color:var(--ink); -webkit-text-size-adjust:100%;
+    }
+    :root[data-theme="studio"] {
+      color-scheme:dark;
+      --page:#0e141b; --panel:#161f29; --ink:#f2f6fa; --muted:#a5b6c7; --line:#30404f;
+      --accent:#5ee1c2; --on-accent:#0d2822; --tint:#17362f; --art:#388c7d; --sun:#b3fbea;
+      --good:#69ebc9; --good-bg:#183d35; --error:#ffaaa2; --error-bg:#412729;
+      --shadow:0 12px 32px #0002; --radius:18px; --corner:11px;
+      --rain-bg:#091a17; --rain:#4fcea1; --rain-head:#d0ffea;
+    }
+    :root[data-theme="warm"] {
+      --page:#f5f2eb; --panel:#fffdf7; --ink:#253b31; --muted:#626e60; --line:#e0e1d2;
+      --accent:#426c4d; --on-accent:#fff; --tint:#e8efdf; --art:#afc69d; --sun:#e2a054;
+      --good:#386042; --good-bg:#e4f0da; --error:#a23729; --error-bg:#ffe9de;
+      --shadow:0 12px 32px #5142200d; --radius:28px; --corner:18px;
+      --rain-bg:#f4eddb; --rain:#738652; --rain-head:#92552f;
+    }
+    :root[data-theme="gba"] {
+      --page:#abbc94; --panel:#c2d1a9; --ink:#1b3026; --muted:#394e35; --line:#41583c;
+      --accent:#2e4933; --on-accent:#e5f1c4; --tint:#afc698; --art:#859e6d; --sun:#426539;
+      --good:#e5f1c4; --good-bg:#355434; --error:#502311; --error-bg:#e1c38a;
+      --shadow:4px 4px 0 var(--ink); --radius:3px; --corner:2px; --outline:2px;
+      --press:translate(2px,2px); --rain-bg:#203125; --rain:#829f5b; --rain-head:#e3f5ad;
+      font-family:Consolas,"Lucida Console",monospace;
+    }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; min-height:100dvh; padding:24px 16px; padding:24px 16px calc(24px + env(safe-area-inset-bottom)); background:radial-gradient(ellipse at 18% 0%,#e6efff 0,transparent 38%),#f1f4f9; }
-    button,input { font:inherit; }
-    .app { width:min(100%,510px); margin:0 auto; }
-    .top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 2px 26px; }
-    .brand { display:flex; align-items:center; gap:9px; color:#1a2942; font-size:14px; font-weight:760; letter-spacing:-.03em; }
-    .brand-mark { display:grid; place-items:center; width:32px; height:32px; border-radius:11px; color:#fff; background:#356cf6; font-size:16px; }
-    .version-label { color:#7b8798; font-size:11px; }
-    .theme-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:0 2px 15px; }
-    .theme-option { display:flex; align-items:center; justify-content:flex-start; gap:7px; min-width:0; min-height:39px; padding:5px 8px; border:1px solid #dfe5ee; border-radius:10px; color:#596983; background:#ffffffc9; font-size:11px; font-weight:650; line-height:1.25; white-space:normal; text-align:left; cursor:pointer; transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background-color .22s,color .22s,box-shadow .22s; }
-    .theme-option[aria-pressed="true"] { border-color:#b7c9ff; color:#2659d9; background:#edf2ff; box-shadow:0 3px 10px #356cf61a; }
-    .theme-option i { width:8px; height:8px; flex:0 0 auto; border-radius:50%; background:#4775f5; }
-    .theme-option[data-theme="studio"] i { background:#57d7bd; }
-    .theme-option[data-theme="warm"] i { background:#709365; }
-    .theme-option[data-theme="gba"] i { background:#bc8f35; }
-    .surface { --paper:#fff; --ink:#1c2941; --muted:#7e899d; --line:#e9edf3; --soft:#f5f7fb; --accent:#356cf6; --accent-soft:#edf2ff; --good:#2f9c7a; --panel:#fff; --rain-bg:#eff4fc; --rain:#7194cf; --rain-head:#1f4d9a; --rain-text:#1c2941; min-height:610px; padding:26px 23px 24px; overflow:hidden; border:1px solid #e2e7ef; border-radius:25px; background:var(--paper); box-shadow:0 22px 65px #25334d18; color:var(--ink); transition:background-color .32s,color .32s,border-color .32s,box-shadow .32s; }
-    .surface[data-theme="studio"] { --paper:#10151c; --ink:#f1f4f6; --muted:#9da9b7; --line:#28313b; --soft:#171f28; --accent:#59d9bf; --accent-soft:#15332f; --good:#59d9bf; --panel:#141b23; --rain-bg:#07100e; --rain:#43d3a5; --rain-head:#cdffe8; --rain-text:#eff6f2; border-color:#28313b; box-shadow:0 22px 65px #10151c33; }
-    .surface[data-theme="warm"] { --paper:#f8f6f1; --ink:#26372e; --muted:#788177; --line:#e6e4dc; --soft:#f0eee7; --accent:#547b55; --accent-soft:#e8efe4; --good:#63845b; --panel:#fffefa; --rain-bg:#f7f2e8; --rain:#7c8c60; --rain-head:#a4663b; --rain-text:#3e4834; }
-    .surface[data-theme="gba"] { --paper:#a8b995; --ink:#202c25; --muted:#506149; --line:#718269; --soft:#94a784; --accent:#4d5d47; --accent-soft:#c0cea8; --good:#3e603b; --panel:#b9c8a2; --rain-bg:#202c25; --rain:#779759; --rain-head:#cce5a6; --rain-text:#dfedc8; border:3px solid #425242; border-radius:8px; box-shadow:5px 5px 0 #425242,0 22px 65px #25334d18; font-family:Consolas,"Lucida Console",monospace; }
-    .surface[data-theme="gba"] { image-rendering:pixelated; }
     [hidden] { display:none !important; }
-    .connection { display:flex; align-items:center; gap:8px; margin:0 0 22px; color:var(--good); font-size:11px; font-weight:680; }
-    .transfer-anim { position:relative; display:flex; align-items:center; gap:12px; min-height:76px; margin:0 0 17px; padding:8px 10px; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--panel); animation:card-arrive .42s cubic-bezier(.2,.75,.25,1) both; transition:background-color .32s,border-color .32s,box-shadow .32s; }
-    .transfer-anim canvas { position:static; width:58px; height:58px; flex:0 0 58px; border:1px solid var(--line); border-radius:8px; background:var(--rain-bg); }
-    .transfer-anim span { position:relative; z-index:1; display:block; margin:0; padding:7px 0; }
-    .transfer-anim b { display:block; color:var(--rain-text); font-size:12px; }
-    .transfer-anim small { display:block; margin-top:4px; color:var(--rain-head); font-size:10px; line-height:1.5; }
-    .surface[data-theme="gba"] .transfer-anim { border:2px solid var(--ink); border-radius:3px; box-shadow:3px 3px 0 var(--ink); }
-    .surface[data-theme="gba"] .transfer-anim canvas { border:2px solid var(--ink); border-radius:2px; }
-    .dot { width:8px; height:8px; border-radius:50%; background:var(--good); box-shadow:0 0 0 3px var(--accent-soft); box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 16%,transparent); animation:status-breathe 2.8s ease-in-out infinite; }
-    h1 { margin:0; color:var(--ink); font-size:29px; line-height:1.2; letter-spacing:-.06em; }
-    .intro { margin:8px 0 22px; color:var(--muted); font-size:13px; line-height:1.65; }
-    .drop { display:flex; min-height:171px; flex-direction:column; align-items:center; justify-content:center; padding:18px; border:1px dashed var(--accent); border-color:color-mix(in srgb,var(--accent) 48%,var(--line)); border-radius:18px; background:var(--accent-soft); text-align:center; transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s,background-color .24s,box-shadow .24s; }
-    .drop.drag { transform:translateY(-2px) scale(1.008); border-style:solid; box-shadow:0 9px 24px color-mix(in srgb,var(--accent) 14%,transparent); }
-    .upload-icon { display:grid; place-items:center; width:45px; height:45px; margin-bottom:11px; border-radius:14px; color:var(--accent); background:var(--panel); font-size:22px; }
-    .drop b { color:var(--ink); font-size:13px; }
-    .drop small { margin:5px 0 11px; color:var(--muted); font-size:11px; }
-    .button { min-height:44px; padding:0 17px; border:0; border-radius:11px; color:#fff; background:var(--accent); font-size:12px; font-weight:720; cursor:pointer; transition:transform .18s cubic-bezier(.2,.8,.2,1),filter .18s,box-shadow .18s,background-color .25s,color .25s; }
-    .button.secondary { min-height:39px; border:1px solid var(--line); color:var(--ink); background:var(--panel); }
-    .button:disabled { opacity:.46; cursor:not-allowed; }
-    .picker-actions { display:flex; width:100%; justify-content:center; gap:8px; flex-wrap:wrap; }
-    .picker-actions .button { flex:1 1 135px; max-width:190px; }
-    .surface[data-theme="studio"] .button:not(.secondary) { color:#11211d; }
-    .surface[data-theme="gba"] .drop { border:2px solid var(--ink); border-radius:3px; background:linear-gradient(135deg,#bac9a2,#a5b591); box-shadow:3px 3px 0 var(--ink); }
-    .surface[data-theme="gba"] .upload-icon,.surface[data-theme="gba"] .file-icon { border:2px solid var(--ink); border-radius:3px; }
-    .surface[data-theme="gba"] .button { border:2px solid var(--ink); border-radius:3px; box-shadow:3px 3px 0 var(--ink); }
-    .surface[data-theme="gba"] h1 { font-size:24px; }
-    .picker { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-    .row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:23px 0 9px; }
-    .row-head b { color:var(--ink); font-size:12px; }
-    .row-head span { color:var(--muted); font-size:11px; }
-    .text-action { flex:0 0 auto; padding:5px 2px; border:0; color:var(--accent); background:transparent; font-size:11px; cursor:pointer; }
-    .mobile-note { margin:9px 2px 0; color:var(--muted); font-size:10px; line-height:1.65; text-align:center; }
-    .file-list { max-height:210px; overflow:auto; }
-    .file-row { display:flex; align-items:center; gap:11px; min-height:57px; border-bottom:1px solid var(--line); animation:file-arrive .34s cubic-bezier(.2,.75,.25,1) both; animation-delay:calc(var(--row-index, 0) * 45ms); }
-    .file-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 auto; border-radius:10px; color:var(--accent); background:var(--soft); font-size:15px; }
-    .file-meta { min-width:0; flex:1; }
-    .file-meta b { display:block; overflow:hidden; color:var(--ink); font-size:11px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
-    .file-meta small { display:block; margin-top:4px; color:var(--muted); font-size:10px; }
-    .file-status { color:var(--good); font-size:11px; }
-    .empty { padding:19px 0 12px; color:var(--muted); font-size:11px; text-align:center; }
-    .progress { height:5px; margin-top:14px; overflow:hidden; border-radius:9px; background:var(--soft); }
-    .progress > i { display:block; width:0; height:100%; border-radius:inherit; background:var(--accent); transition:width .32s cubic-bezier(.2,.8,.2,1),background-color .25s; }
-    .main-action { display:flex; align-items:center; justify-content:center; width:100%; margin-top:16px; }
-    .message { min-height:19px; margin:10px 0 0; color:var(--good); font-size:11px; text-align:center; }
-    .message.error { color:#c14e4e; }
-    .privacy { margin:15px 3px 0; color:var(--muted); font-size:10px; line-height:1.65; text-align:center; }
-    .login { padding:22px 0 4px; }
-    .login label { display:block; margin:0 0 8px; color:var(--ink); font-size:12px; font-weight:680; }
-    .code-row { display:flex; gap:9px; }
-    .code { min-width:0; flex:1; height:47px; padding:0 13px; border:1px solid var(--line); border-radius:11px; outline:none; color:var(--ink); background:var(--panel); font-size:18px; letter-spacing:.25em; text-align:center; }
-    .code:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
-    .login-note { margin:10px 0 0; color:var(--muted); font-size:10px; line-height:1.6; }
-    .connected-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:20px; }
-    .disconnect { padding:5px 8px; border:0; color:var(--muted); background:transparent; font-size:10px; text-decoration:underline; }
-    .done { padding:13px 0; color:var(--good); font-size:12px; text-align:center; }
-    .creator { display:flex; align-items:center; justify-content:center; gap:8px; margin:14px 0 0; color:#7e899d; font-size:10px; }
-    .creator-mark { display:grid; width:22px; height:22px; place-items:center; border:1px solid #cfd7e2; border-radius:6px; color:#596983; background:#fff; font:700 8px Consolas,monospace; }
-    .surface[data-theme="studio"] ~ .creator { color:#9da9b7; }
-    .surface[data-theme="gba"] ~ .creator .creator-mark { border:2px solid #425242; border-radius:2px; background:#b9c8a2; color:#202c25; }
-    @keyframes status-breathe { 0%,100% { box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 12%,transparent); } 50% { box-shadow:0 0 0 5px color-mix(in srgb,var(--good) 20%,transparent); } }
-    @keyframes card-arrive { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
-    @keyframes file-arrive { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
-    @media(hover:hover) { .theme-option:hover { transform:translateY(-1px); border-color:color-mix(in srgb,var(--accent,#356cf6) 35%,#dfe5ee); } .button:not(:disabled):hover { transform:translateY(-1px); filter:brightness(1.035); box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 18%,transparent); } .button.secondary:not(:disabled):hover { background:var(--accent-soft); } }
-    .theme-option:active,.button:not(:disabled):active { transform:scale(.975); }
-    .theme-option:focus-visible,.button:focus-visible,.text-action:focus-visible,.disconnect:focus-visible { outline:3px solid color-mix(in srgb,var(--accent,#356cf6) 48%,transparent); outline-offset:2px; }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
-    @media(max-width:420px) { body { padding:14px 11px calc(14px + env(safe-area-inset-bottom)); } .top { margin-bottom:17px; } .surface { min-height:580px; padding:22px 17px; border-radius:20px; } h1 { font-size:27px; } .theme-picker { gap:6px; } .theme-option { min-height:38px; font-size:10px; } }
+    body,p,h1,h2,ul,ol { margin:0; }
+    body {
+      padding:24px 16px;
+      padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    }
+    button,input { font:inherit; color:inherit; }
+    button,summary { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    button { border:0; background:none; padding:0; font-weight:650; transition:transform .16s ease,background-color .2s,border-color .2s; }
+    button:disabled { cursor:default; opacity:.55; }
+    button:enabled:active { transform:var(--press); }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    svg { display:block; flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .symbols { position:absolute; width:0; height:0; }
+    .app { max-width:480px; margin:auto; }
+    .between,.brand,.status,.themes,.theme-controls,.link,.primary,.action,.device,.item,.caption,.footnote { display:flex; align-items:center; }
+    .between { justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .brand { gap:10px; font-size:1.2rem; font-weight:760; letter-spacing:-.045em; }
+    .brand svg { width:38px; height:38px; border-radius:12px; background:var(--accent); color:var(--on-accent); }
+    .status { gap:8px; border-radius:40px; background:var(--panel); padding:6px 12px; color:var(--muted); font-size:.8rem; font-weight:650; }
+    .status::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
+    .status.online { background:var(--good-bg); color:var(--good); }
+    .themes,.theme-controls { gap:8px; }
+    .themes { margin:15px 0 17px; font-size:.85rem; font-weight:650; flex-wrap:wrap; }
+    .theme-controls { margin-left:auto; gap:4px; }
+    #theme-name { color:var(--muted); font-weight:450; }
+    .theme-option { display:grid; place-items:center; min-width:44px; min-height:44px; }
+    .theme-option span {
+      display:grid; place-items:center; width:36px; height:36px; border-radius:10px;
+      font:700 .82rem ui-monospace,Consolas,monospace; border:1px solid #a2afc455;
+      transition:box-shadow .17s,transform .17s;
+    }
+    .theme-option[data-theme="clean"] span { background:#fff; color:#285dea; }
+    .theme-option[data-theme="studio"] span { background:#15202a; color:#70efd3; }
+    .theme-option[data-theme="warm"] span { background:#fffbef; color:#41654b; }
+    .theme-option[data-theme="gba"] span { background:#b3c89a; color:#1b3026; border-radius:2px; }
+    .theme-option[aria-pressed="true"] span { box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--accent); }
+    .card { background:var(--panel); padding:clamp(16px,5vw,24px); border:var(--outline) solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .card,.status,:root { transition:background-color .22s,color .22s,border-color .22s; }
+    .hero { display:block; width:100%; height:auto; max-height:180px; margin:2px auto 16px; stroke-width:2.5; }
+    .hero .packet { animation:pulse 2.6s ease-in-out infinite; }
+    .hero .packet:nth-of-type(2) { animation-delay:.18s; }
+    .hero .packet:nth-of-type(3) { animation-delay:.36s; }
+    h1 { font-size:1.55rem; font-weight:740; line-height:1.3; letter-spacing:-.035em; }
+    .intro,.footnote,.caption,.detail,.empty,.creator { color:var(--muted); }
+    .intro { margin:8px 0 20px; font-size:.94rem; }
+    .code { display:block; width:100%; min-height:60px; margin:0 0 12px; padding:8px 0 8px .25em; letter-spacing:.25em;
+      font:700 clamp(1.25rem,6.8vw,1.7rem) ui-monospace,Consolas,monospace; text-align:center;
+      background:var(--page); border:var(--outline) solid var(--line); border-radius:var(--corner); caret-color:var(--accent); }
+    .code::placeholder { color:var(--muted); opacity:.6; }
+    .code[aria-invalid="true"] { border-color:var(--error); }
+    .primary { min-height:52px; width:100%; gap:12px; justify-content:center; color:var(--on-accent); background:var(--accent); border-radius:var(--corner); padding:12px; font-weight:700; font-size:1rem; }
+    .primary:disabled { background:var(--tint); color:var(--muted); opacity:1; }
+    .primary.pause { background:var(--tint); color:var(--accent); }
+    .footnote { gap:8px; justify-content:center; margin:18px 4px 0; font-size:.81rem; }
+    .footnote svg { width:17px; height:17px; }
+    .creator { margin-top:22px; font-size:.75rem; text-align:center; font-weight:600; letter-spacing:.045em; }
+    .link { gap:5px; color:var(--accent); padding:0 2px; min-height:44px; font-size:.88rem; white-space:nowrap; }
+    .link svg { width:17px; height:17px; }
+    .device { gap:12px; min-width:0; flex:1; }
+    .device div { min-width:0; }
+    #computer-label { display:block; font-size:1.05rem; overflow-wrap:anywhere; }
+    .caption { font-size:.8rem; gap:5px; }
+    .caption svg { width:16px; height:16px; }
+    .receiver { gap:10px; margin-bottom:20px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+    #pixel-anim { flex:0 0 50px; width:50px; height:50px; border-radius:11px; background:var(--rain-bg); }
+    .transfer-heading { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:space-between; align-items:baseline; }
+    .transfer-heading small { color:var(--muted); font-size:.8rem; }
+    .drop { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 0; border-radius:var(--corner); transition:transform .2s; }
+    .drop.drag { transform:translateY(-2px); outline:2px dashed var(--accent); outline-offset:5px; }
+    .action { min-height:118px; flex-direction:column; gap:8px; padding:15px 4px; justify-content:center; border-radius:var(--corner);
+      background:var(--tint); border:var(--outline) solid transparent; font-size:.96rem; }
+    .action svg { height:46px; width:56px; color:var(--accent); transition:transform .22s; }
+    .action.files { background:var(--page); border-color:var(--line); }
+    .directions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; margin-bottom:18px; border-radius:var(--corner); background:var(--page); }
+    .directions button { min-height:44px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 4px; color:var(--muted); border-radius:calc(var(--corner) * .8); font-size:.92rem; }
+    .directions button[aria-pressed="true"] { color:var(--accent); background:var(--panel); box-shadow:0 1px 5px #10245414; }
+    #share-count { padding:1px 6px; background:var(--accent); color:var(--on-accent); font-size:.75rem; border-radius:var(--corner); }
+    .camera { grid-column:1 / -1; min-height:54px; flex-direction:row; flex-wrap:wrap; gap:4px 10px; padding:10px; color:var(--accent); border-color:var(--line); background:var(--panel); }
+    .camera svg { width:24px; height:24px; }
+    .camera small { font-size:.8rem; color:var(--muted); font-weight:500; }
+    .camera-note { margin-top:10px; font-size:.8rem; color:var(--muted); line-height:1.6; }
+    .list.share-files { max-height:none; margin-top:14px; }
+    #incoming .between { flex-wrap:wrap; gap:4px 8px; }
+    #incoming h1 { font-size:1.24rem; }
+    .share-files .meta b { white-space:normal; overflow-wrap:anywhere; }
+    .share-files .link { min-width:44px; justify-content:center; }
+    .share-files .link:focus-visible { outline-offset:-2px; }
+    #shares-hint { margin:10px 0 0; }
+    .share-files button svg,#refresh svg { width:18px; height:18px; }
+    .queue-head { margin:14px 0 2px; min-height:44px; }
+    .queue-head div { gap:8px; display:flex; align-items:baseline; flex-wrap:wrap; }
+    h2 { font-size:1rem; font-weight:700; }
+    .detail { font-size:.82rem; }
+    .list { padding:0 0 0 2px; list-style:none; max-height:min(36vh,320px); overflow:auto; overscroll-behavior:contain; }
+    .item { gap:11px; padding:7px 0; border-top:1px solid var(--line); animation:arrive .26s ease-out both; animation-delay:var(--delay); }
+    .preview { width:40px; height:40px; flex:none; border-radius:10px; display:grid; place-items:center; background:var(--tint); color:var(--accent); overflow:hidden; }
+    .preview>* { grid-area:1/1; }
+    .preview img { width:40px; height:40px; object-fit:cover; }
+    .meta { min-width:0; flex:1; }
+    .meta b { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:.91rem; font-weight:600; }
+    .remove { width:44px; height:44px; display:grid; place-items:center; flex:none; color:var(--muted); border-radius:var(--corner); }
+    .remove:focus-visible { outline-offset:-4px; }
+    .remove svg { width:18px; height:18px; }
+    .item.current b { color:var(--accent); }
+    .item.current .preview { box-shadow:inset 0 0 0 2px var(--accent); }
+    .empty { display:flex; gap:7px; justify-content:center; align-items:center; text-align:center; padding:18px 6px; font-size:.88rem; border:1px dashed var(--line); border-radius:var(--corner); }
+    .empty svg { width:20px; height:20px; }
+    .message { margin-top:12px; font-size:.88rem; overflow-wrap:anywhere; }
+    .message:empty { display:none; }
+    .message.error { color:var(--error); background:var(--error-bg); padding:12px; border-radius:var(--corner); }
+    .progress { margin-top:13px; font-size:.88rem; display:flex; gap:12px; align-items:center; }
+    .progress-info { min-width:0; flex:1; }
+    .progress b { color:var(--accent); font-variant-numeric:tabular-nums; }
+    .meter { height:7px; margin:8px 0; overflow:hidden; background:var(--tint); border-radius:12px; }
+    .meter i { display:block; transform-origin:left; height:100%; background:var(--accent); transform:scaleX(0); transition:transform .16s linear; }
+    #progress-file { overflow-wrap:anywhere; font-size:.84rem; color:var(--muted); }
+    .summary { margin-top:16px; color:var(--good); background:var(--good-bg); border-radius:var(--corner); padding:12px 14px; overflow-wrap:anywhere; }
+    .summary summary { font-weight:650; font-size:.94rem; }
+    .summary ol { font-size:.83rem; margin-top:10px; padding-left:24px; max-height:180px; overflow:auto; }
+    .summary li + li { margin-top:4px; }
+    .action-bar { padding:14px 0 0; background:var(--panel); }
+    .action-bar.active { position:sticky; bottom:0; z-index:1; padding-bottom:max(12px,env(safe-area-inset-bottom)); margin-bottom:-12px; border-top:1px solid var(--line); }
+    .action-bar.active .progress { margin-top:0; margin-bottom:12px; }
+    .action-bar .message { margin:0 0 12px; max-height:24vh; overflow:auto; }
+    .action-bar.active #progress-file { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tip { margin:10px 0 0; font-size:.81rem; color:var(--muted); text-align:center; }
+    .awake { color:var(--muted); font-size:.82rem; margin-top:8px; }
+    .awake .link { min-height:40px; }
+    .awake[data-held="true"] span { color:var(--accent); font-weight:650; }
+    .tip summary { padding:6px 0; color:var(--accent); font-weight:600; }
+    .tip p { margin-top:6px; text-align:left; }
+    .tip[open] { max-height:25vh; overflow:auto; }
+    .action-bar:has(.tip[open]) { position:static; }
+    .device .reading { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
+    [data-theme="gba"] :is(.status,.theme-option span,.brand svg,.preview,#pixel-anim,.meter) { border-radius:2px; }
+    [data-theme="gba"] :is(.action,.primary) { border:2px solid var(--ink); box-shadow:3px 3px var(--ink); }
+    [data-theme="gba"] :is(.action,.primary):enabled:active { box-shadow:1px 1px var(--ink); }
+    [data-theme="gba"] :is(svg,canvas) { image-rendering:pixelated; shape-rendering:crispEdges; }
+    [data-theme="gba"] .brand { letter-spacing:-.07em; }
+    [data-theme="gba"] .hero .packet { animation-timing-function:steps(3); }
+    @media(hover:hover) {
+      .action:enabled:hover,.remove:hover { border-color:var(--accent); background:var(--tint); }
+      .action:enabled:hover svg { transform:translateY(-3px) rotate(-3deg); }
+      .link:enabled:hover { text-decoration:underline; }
+      .primary:enabled:hover { filter:brightness(1.06); }
+      .theme-option:hover span { transform:translateY(-1px); }
+    }
+    @keyframes pulse { 0%,70%,100% { opacity:.45; transform:translateX(-2px); } 35% { opacity:1; transform:translateX(2px); } }
+    @keyframes arrive { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+    @media(max-width:365px) {
+      body { padding-left:12px; padding-right:12px; }
+      #theme-name { display:none; }
+      .brand { font-size:1.07rem; gap:7px; }
+      .brand svg { width:33px; height:33px; }
+      .status { padding:5px 9px; }
+      .action { font-size:.88rem; }
+      .device { gap:8px; }
+      .receiver .link svg { display:none; }
+    }
+    @media(max-height:520px) { .hero { max-height:82px; } .action-bar.active { position:static; } }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+    }
   </style>
 </head>
 <body>
-  <main class="app">
-    <header class="top">
-      <div class="brand"><span class="brand-mark">↗</span><span>iPhone Bridge</span></div>
-      <span class="version-label">頁面風格</span>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".7" fill="currentColor"/></symbol>
+      <symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+      <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
+      <symbol id="document" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zm9 0v5h5M9 12h6m-6 4h4"/></symbol>
+      <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 6"/></symbol>
+      <symbol id="movie" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9v6l5-3z"/></symbol>
+      <symbol id="remove" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+      <symbol id="camera-icon" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+      <symbol id="send-icon" viewBox="0 0 24 24"><path d="M21 3 3 10l8 3 3 8zM11 13 21 3"/></symbol>
+      <symbol id="retry" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.4 8.4 0 1 1 .5 6"/></symbol>
+      <symbol id="inbox" viewBox="0 0 24 24"><path d="m2 13 4-9h12l4 9v7H2zm0 0h6l2 3h4l2-3h6"/></symbol>
+      <symbol id="landscape" viewBox="0 0 44 34" stroke="none">
+        <rect width="44" height="34" rx="5" fill="var(--panel)"/>
+        <circle cx="32" cy="10" r="4" fill="var(--sun)"/>
+        <path d="M4 27 16 11l10 12 6-6 8 10v3H4z" fill="var(--art)"/>
+        <path d="M4 28 14 17l7 8 6-5 9 10H4z" fill="var(--accent)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main class="app" id="surface" data-theme="clean">
+    <header class="between">
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="5.5" y="6.5" width="14" height="27" rx="3"/>
+          <path d="M11 30h3m10-4h10V11H24m4 15v4m-4 0h8"/>
+          <path d="M12 18h15m-4-4 4 4-4 4" stroke="var(--accent)" stroke-width="6"/>
+          <path d="M12 18h15m-4-4 4 4-4 4" stroke-width="2.2"/>
+        </svg>
+        iPhone Bridge
+      </div>
+      <span class="status" id="connection-label" role="status">尚未連線</span>
     </header>
-    <nav class="theme-picker" aria-label="選擇頁面風格">
-      <button class="theme-option" data-theme="clean" type="button" aria-pressed="true"><i></i>清爽原生</button>
-      <button class="theme-option" data-theme="studio" type="button" aria-pressed="false"><i></i>深色工作台</button>
-      <button class="theme-option" data-theme="warm" type="button" aria-pressed="false"><i></i>暖白效率</button>
-      <button class="theme-option" data-theme="gba" type="button" aria-pressed="false"><i></i>GBA 像素掌機</button>
+    <nav class="themes" aria-label="介面風格">
+      <span>介面</span><span id="theme-name">清爽原生</span>
+      <div class="theme-controls">
+        <button class="theme-option" type="button" data-theme="clean" title="清爽原生" aria-label="01 清爽原生" aria-pressed="true"><span>01</span></button>
+        <button class="theme-option" type="button" data-theme="studio" title="深色工作台" aria-label="02 深色工作台" aria-pressed="false"><span>02</span></button>
+        <button class="theme-option" type="button" data-theme="warm" title="暖白效率" aria-label="03 暖白效率" aria-pressed="false"><span>03</span></button>
+        <button class="theme-option" type="button" data-theme="gba" title="GBA 像素" aria-label="04 GBA 像素掌機" aria-pressed="false"><span>04</span></button>
+      </div>
     </nav>
-    <section class="surface" id="surface" data-theme="clean">
-      <div class="connection"><i class="dot"></i><span id="connection-label">準備連線</span></div>
-      <section id="login-panel" class="login">
-        <h1>連接你的電腦。</h1>
-        <p class="intro">請輸入 Windows iPhone Bridge 顯示的 8 位連線碼。</p>
-        <form id="connect-form">
-          <label for="code">本次連線碼</label>
-          <div class="code-row"><input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="00000000" required><button class="button" type="submit">連線</button></div>
-        </form>
-        <p class="message" id="login-message" aria-live="polite"></p>
-        <p class="login-note">連線碼只在 Windows 接收服務啟動期間有效。請確認手機與電腦連在同一個私人 Wi-Fi。</p>
-      </section>
-      <section id="transfer-panel" hidden>
-        <div class="connected-top"><span class="connection"><i class="dot"></i><span id="computer-label">已連線</span></span><button type="button" class="disconnect" id="disconnect">中斷連線</button></div>
-        <div class="transfer-anim" role="status" aria-live="polite"><canvas id="pixel-anim" width="24" height="24" aria-hidden="true"></canvas><span><b id="anim-title">等待傳送</b><small id="anim-detail">手機已連線，可以選取檔案</small></span></div>
-        <h1>把想傳的<br>放進來。</h1>
-        <p class="intro">從照片或檔案中選取項目，再傳送到這台電腦。</p>
-        <div class="drop" id="drop-zone"><span class="upload-icon">↑</span><b>選取照片、影片或檔案</b><small>可多選；單一檔案最大 2 GB</small><div class="picker-actions"><button class="button secondary" type="button" id="choose-media">選取照片／影片</button><button class="button secondary" type="button" id="browse">瀏覽檔案</button></div><input class="picker" id="media-input" type="file" accept="image/*,video/*" multiple aria-label="選取照片或影片"><input class="picker" id="file-input" type="file" multiple aria-label="瀏覽手機中的檔案"></div>
-        <p class="mobile-note">可以分次加入照片、影片和文件。傳送期間請保持此頁開啟並留在前景。</p>
-        <div class="row-head"><b>準備傳送</b><span id="file-count">尚未選取</span><button class="text-action" id="clear-selection" type="button" hidden>清除</button></div>
-        <div class="file-list" id="file-list"><div class="empty">選取的內容會顯示在這裡</div></div>
-        <div class="progress" id="progress-wrap" hidden><i id="progress-bar"></i></div>
-        <button class="button main-action" id="send" type="button" disabled>選取檔案後即可傳送</button>
-        <p class="message" id="transfer-message" aria-live="polite"></p>
-        <p class="privacy">檔案傳到目前連線的電腦並存入指定資料夾。<br>停止 Windows 接收服務即可結束本次連線。</p>
-      </section>
+    <section class="card" id="login-panel" aria-labelledby="login-title">
+      <svg class="hero" viewBox="0 0 340 154" aria-hidden="true">
+        <rect x="0" y="0" width="340" height="154" rx="20" fill="var(--tint)" stroke="none"/>
+        <g stroke="var(--art)" stroke-width="1.5">
+          <path d="M28 45h8m-4-4v8m258 68h8m-4-4v8m-115-87h8m-4-4v8"/>
+          <circle cx="143" cy="118" r="2"/><circle cx="308" cy="60" r="2"/>
+        </g>
+        <g stroke="var(--accent)" fill="var(--panel)">
+          <rect x="52" y="22" width="61" height="110" rx="11" fill="var(--art)" stroke="none"/>
+          <rect x="48" y="18" width="61" height="110" rx="11"/>
+          <path d="M73 26h11m-13 94h15"/>
+          <rect x="204" y="39" width="96" height="69" rx="7" fill="var(--art)" stroke="none"/>
+          <path d="M242 97v21h-12v4h36v-4h-12V97z"/>
+          <rect x="200" y="35" width="96" height="69" rx="7"/>
+          <path d="M201 94h94"/>
+        </g>
+        <rect x="55" y="50" width="47" height="40" rx="6" stroke="none" fill="var(--tint)"/>
+        <use href="#landscape" x="58" y="54" width="41" height="32"/>
+        <use href="#landscape" x="216" y="40" width="64" height="49"/>
+        <g fill="var(--accent)" stroke="none">
+          <circle class="packet" cx="124" cy="71" r="2.5"/>
+          <circle class="packet" cx="135" cy="71" r="2.5"/>
+          <circle class="packet" cx="146" cy="71" r="2.5"/>
+          <circle cx="171" cy="71" r="16"/>
+        </g>
+        <path d="M164 71h14m-6-6 6 6-6 6" stroke="var(--on-accent)"/>
+      </svg>
+      <h1 id="login-title">連接電腦</h1>
+      <p class="intro" id="login-hint">在電腦上啟動接收，再輸入畫面上的 8 位數連線碼。</p>
+      <form id="connect-form" novalidate>
+        <input id="code" class="code" type="text" aria-label="8 位數連線碼" aria-describedby="login-hint login-message" inputmode="numeric" enterkeyhint="go" autocomplete="one-time-code" maxlength="12" pattern="[0-9]{8}" placeholder="00000000" required>
+        <button class="primary" id="connect" type="submit"><span id="connect-title">連線</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </form>
+      <p class="message" id="login-message" role="status"></p>
     </section>
-    <footer class="creator"><span class="creator-mark" aria-hidden="true">FF</span><span>BY floofyfox</span></footer>
+
+    <section class="card" id="transfer-panel" aria-labelledby="transfer-title" hidden>
+      <div class="between receiver">
+        <div class="device">
+          <canvas id="pixel-anim" width="100" height="100" aria-hidden="true"></canvas>
+          <div>
+            <span class="caption"><svg aria-hidden="true"><use href="#pc"/></svg>已配對的電腦</span>
+            <strong id="computer-label"></strong>
+            <span class="caption reading" id="tube-label" hidden></span>
+          </div>
+        </div>
+        <button type="button" id="disconnect" class="link"><svg aria-hidden="true"><use href="#leave"/></svg>中斷連線</button>
+      </div>
+      <nav class="directions" aria-label="傳送方向">
+        <button type="button" id="to-pc" aria-controls="outgoing" aria-pressed="true">傳到電腦</button>
+        <button type="button" id="to-phone" aria-controls="incoming" aria-pressed="false">從電腦接收 <span id="share-count" hidden></span></button>
+      </nav>
+      <div id="incoming" hidden>
+        <div class="between">
+          <h1 id="shares-title">電腦分享的檔案</h1>
+          <button class="link" id="refresh" type="button"><svg aria-hidden="true"><use href="#retry"/></svg>重新整理</button>
+        </div>
+        <p class="detail" id="shares-hint" role="status">正在取得清單…</p>
+        <p class="message" role="status" id="share-message"></p>
+        <ul class="list share-files" id="share-list" aria-label="可下載的檔案"></ul>
+      </div>
+      <div id="outgoing">
+        <div class="transfer-heading">
+          <h1 id="transfer-title">傳送檔案</h1>
+          <small>單檔上限 64 GiB</small>
+        </div>
+        <div class="drop" id="drop-zone">
+          <button type="button" class="action" id="choose-media">
+            <svg viewBox="0 0 56 46" aria-hidden="true">
+              <rect x="6" y="6" width="40" height="32" rx="5" fill="var(--art)" stroke="none" transform="rotate(-12 26 22)"/>
+              <use href="#landscape" x="10" y="9" width="42" height="33"/>
+              <rect x="10" y="9" width="42" height="33" rx="5"/>
+            </svg>
+            照片與影片
+          </button>
+          <button type="button" class="action files" id="browse">
+            <svg viewBox="0 0 56 46" aria-hidden="true">
+              <path d="M5 36V10a4 4 0 0 1 4-4h12l5 6h20a4 4 0 0 1 4 4v20z" fill="var(--art)"/>
+              <rect x="11" y="15" width="32" height="20" rx="3" fill="var(--panel)"/>
+              <path d="M4 24a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4l-2 12a5 5 0 0 1-5 4H11a5 5 0 0 1-5-4z" fill="var(--tint)"/>
+              <path d="M23 29h10"/>
+            </svg>
+            瀏覽檔案
+          </button>
+          <button type="button" class="action camera" id="camera" aria-describedby="camera-note">
+            <svg aria-hidden="true"><use href="#camera-icon"/></svg>
+            拍照即傳 <small>確認後自動傳送這一張</small>
+          </button>
+          <input type="file" id="camera-input" capture="environment" accept="image/*" hidden>
+          <input type="file" id="media-input" accept="image/*,video/*" multiple hidden>
+          <input type="file" id="file-input" multiple hidden>
+        </div>
+        <p class="camera-note" id="camera-note">若未開啟相機，選取的照片也會立即傳送。想先預覽請用「照片與影片」。</p>
+        <section id="queue" aria-labelledby="queue-title">
+          <div class="between queue-head">
+            <div><h2 id="queue-title">待傳送</h2><span class="detail" id="file-count" role="status"></span></div>
+            <button class="link" id="clear-selection" type="button" hidden>全部清除</button>
+          </div>
+          <p id="empty" class="empty"><svg aria-hidden="true"><use href="#inbox"/></svg>可多選，也可以分次加入</p>
+          <ul class="list" id="file-list"></ul>
+        </section>
+        <details class="summary" id="summary" hidden>
+          <summary id="summary-title"></summary>
+          <ol id="receipt" aria-label="電腦已儲存的檔名"></ol>
+        </details>
+        <div class="action-bar" id="action-bar">
+          <p class="message" id="transfer-message" role="status"></p>
+          <div class="progress" id="progress-wrap" hidden>
+            <div class="progress-info">
+              <div class="between"><span id="progress-count" role="status"></span><b id="progress-percent"></b></div>
+              <div class="meter" role="progressbar" aria-label="總傳送進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><i id="progress-bar"></i></div>
+              <p id="progress-file"></p>
+            </div>
+          </div>
+          <button class="primary" id="send" type="button" disabled>
+            <svg aria-hidden="true"><use id="send-symbol" href="#send-icon"/></svg><span id="send-title">傳送到電腦</span>
+          </button>
+          <div class="between awake" id="awake" hidden>
+            <span id="awake-status" role="status"></span>
+            <button class="link" id="awake-toggle" type="button" hidden>保持亮屏</button>
+          </div>
+          <details class="tip" id="tip">
+            <summary>如何續傳與避免螢幕鎖定？</summary>
+            <p>鎖定螢幕或切換 App 可能讓瀏覽器暫停傳送。可在傳送前暫時延長螢幕開啟時間，完成後調回原設定。</p>
+            <p><b>iPhone</b>　設定 → 螢幕顯示與亮度 → 自動鎖定。</p>
+            <p><b>Android</b>　在設定中搜尋「螢幕逾時」或「休眠」，名稱依機型而異。</p>
+            <p>超過 4 MiB 的檔案可在本頁、同一次配對下續傳。暫存檔閒置 30 分鐘、停止接收或解除配對後會清除。重新整理或關閉此頁需重新選檔。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <p class="footnote"><svg aria-hidden="true"><use href="#wifi"/></svg><span>請使用同一個私人 Wi-Fi，檔案傳輸未加密。</span></p>
+    <footer class="creator">BY floofyfox</footer>
   </main>
   <script>
-    (function () {
-      var surface = document.getElementById('surface');
-      var theme = localStorage.getItem('iphone-bridge-theme') || 'clean';
-      if (!['clean', 'studio', 'warm', 'gba'].includes(theme)) theme = 'clean';
-      var themeButtons = Array.from(document.querySelectorAll('.theme-option'));
-      function applyTheme(value) {
-        theme = value;
-        surface.dataset.theme = value;
-        themeButtons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.theme === value)); });
-        localStorage.setItem('iphone-bridge-theme', value);
-        var transfer = document.getElementById('transfer-panel');
-        if (transfer && !transfer.hidden) { lastRainFrame = -1; drawPixelAnimation(); }
-      }
-      applyTheme(theme);
-      themeButtons.forEach(function (button) {
-        button.addEventListener('click', function () { applyTheme(button.dataset.theme); });
-      });
+    (() => {
+      'use strict';
 
-      var token = sessionStorage.getItem('iphone-bridge-token');
-      var loginPanel = document.getElementById('login-panel');
-      var transferPanel = document.getElementById('transfer-panel');
-      var connectionLabel = document.getElementById('connection-label');
-      var loginMessage = document.getElementById('login-message');
-      var transferMessage = document.getElementById('transfer-message');
-      var fileInput = document.getElementById('file-input');
-      var mediaInput = document.getElementById('media-input');
-      var mediaButton = document.getElementById('choose-media');
-      var browseButton = document.getElementById('browse');
-      var disconnectButton = document.getElementById('disconnect');
-      var fileList = document.getElementById('file-list');
-      var fileCount = document.getElementById('file-count');
-      var clearSelectionButton = document.getElementById('clear-selection');
-      var sendButton = document.getElementById('send');
-      var progressWrap = document.getElementById('progress-wrap');
-      var progressBar = document.getElementById('progress-bar');
-      var selectedFiles = [];
-      var locked = false;
-      var animState = 'waiting';
-      var animLoopRunning = false;
-      var pixelCanvas = document.getElementById('pixel-anim');
-      var pixelContext = pixelCanvas.getContext('2d');
-      var animTitle = document.getElementById('anim-title');
-      var animDetail = document.getElementById('anim-detail');
-      var lastRainFrame = -1;
-      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const el = id => document.getElementById(id);
+      const ui = el('surface');
+      const themes = Array.from(document.querySelectorAll('.theme-option'));
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      const login = el('login-panel');
+      const transfer = el('transfer-panel');
+      const code = el('code');
+      const status = el('connection-label');
+      const list = el('file-list');
+      const send = el('send');
+      const pickers = [el('choose-media'), el('browse')];
+      const disconnect = el('disconnect');
+      const clear = el('clear-selection');
+      const sessionKey = 'iphone-bridge-token';
+      const themeKey = 'iphone-bridge-theme';
+      const maxBytes = 64 * 1024 ** 3;
+      const chunkBytes = 4 * 1024 ** 2;
+      const files = [];
+      const previews = new WeakMap();
+      let token = '';
+      let pairing = false;
+      let activeUpload = null;
+      let retry = false;
+      let batchPercent = null;
+      let wasAway = false;
 
-      function setTransferState(state) {
-        animState = state;
-      if (state === 'sending') { animTitle.textContent = '傳送中'; animDetail.textContent = '正在將檔案送到這台電腦'; }
-        else if (state === 'done') { animTitle.textContent = '傳送完成'; animDetail.textContent = '檔案已安全送達 Windows'; }
-        else { animTitle.textContent = '等待傳送'; animDetail.textContent = '手機已連線，可以選取檔案'; }
-        if (!transferPanel.hidden) {
-          drawPixelAnimation();
-          if (!animLoopRunning) {
-            animLoopRunning = true;
-            window.requestAnimationFrame(animateRain);
-          }
-        }
+      // The LAN page normally runs over HTTP. Only offer wake lock where the browser exposes it.
+      const canStayAwake = window.isSecureContext && typeof navigator.wakeLock?.request === 'function';
+      const awake = el('awake');
+      const wakeButton = el('awake-toggle');
+      let keepAwake = true;
+      let sentinel = null;
+      let wakeId = 0;
+      function wakeStatus(text, held = false) {
+        awake.hidden = !activeUpload;
+        awake.dataset.held = String(held);
+        el('awake-status').textContent = text;
+        wakeButton.hidden = !canStayAwake;
+        wakeButton.textContent = held ? '取消亮屏' : '保持亮屏';
       }
-      function drawGbaDigit(ctx, digit, x, y, pixel) {
-        var rows = digit === '0' ? ['111','101','101','101','111'] : ['010','110','010','010','111'];
-        rows.forEach(function (row, rowIndex) {
-          for (var column = 0; column < row.length; column++) {
-            if (row.charAt(column) === '1') ctx.fillRect(x + column * pixel, y + rowIndex * pixel, pixel, pixel);
-          }
-        });
+      function releaseScreen() {
+        wakeId++;
+        const previous = sentinel;
+        sentinel = null;
+        if (previous) previous.release().catch(() => {});
+        wakeStatus('未啟用螢幕常亮');
       }
-      function drawPixelAnimation() {
-        if (transferPanel.hidden) { animLoopRunning = false; return; }
-        var bounds = pixelCanvas.getBoundingClientRect();
-        if (bounds.width < 1 || bounds.height < 1) return;
-        var scale = Math.min(window.devicePixelRatio || 1, 2);
-        var width = Math.round(bounds.width);
-        var height = Math.round(bounds.height);
-        var pixelWidth = Math.round(width * scale);
-        var pixelHeight = Math.round(height * scale);
-        if (pixelCanvas.width !== pixelWidth || pixelCanvas.height !== pixelHeight) {
-          pixelCanvas.width = pixelWidth;
-          pixelCanvas.height = pixelHeight;
-        }
-        var style = getComputedStyle(surface);
-        var ctx = pixelContext;
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        var frame = Math.floor(Date.now() / 85);
-        if (frame !== lastRainFrame) {
-          lastRainFrame = frame;
-          var background = style.getPropertyValue('--rain-bg').trim();
-          var rain = style.getPropertyValue('--rain').trim();
-          var head = style.getPropertyValue('--rain-head').trim();
-          var themeName = surface.dataset.theme;
-          var settings = {
-            clean: { spacing:18, length:3, speed:.7, glyphs:'01', step:11, font:'10px Consolas, monospace' },
-            studio: { spacing:11, length:6, speed:1.45, glyphs:'01ACEF+-<>/', step:12, font:'12px Consolas, monospace' },
-            warm: { spacing:17, length:3, speed:.58, glyphs:'01:;_+=.', step:12, font:'10px Consolas, monospace' },
-            gba: { spacing:13, length:5, speed:.86, glyphs:'01', step:11, pixel:true, font:'10px Consolas, monospace' }
-          }[themeName] || { spacing:18, length:3, speed:.7, glyphs:'01', step:11, font:'10px Consolas, monospace' };
-          ctx.fillStyle = background;
-          ctx.fillRect(0, 0, width, height);
-          ctx.font = settings.font;
-          ctx.textBaseline = 'top';
-          var columns = Math.ceil(width / settings.spacing);
-          for (var column = 0; column < columns; column++) {
-            var length = settings.length + (settings.length > 4 ? column * 7 % 4 : column % 2);
-            var cycle = height + length * settings.step + 36;
-            var speed = settings.speed * (animState === 'sending' ? 1.6 : 1);
-            var yHead = ((frame * speed + column * 37) % cycle) - length * settings.step;
-            var x = column * settings.spacing;
-            for (var tail = 0; tail < length; tail++) {
-              var y = yHead - tail * settings.step;
-              if (y < -settings.step || y > height) continue;
-              ctx.globalAlpha = tail === 0 ? 1 : Math.max(.22, .82 - tail * .1);
-              ctx.fillStyle = tail === 0 ? head : rain;
-              var glyphIndex = Math.abs(Math.floor(frame + column * 11 + tail * 3)) % settings.glyphs.length;
-              var glyph = settings.glyphs.charAt(glyphIndex);
-              if (settings.pixel) drawGbaDigit(ctx, glyph, x, y, 2);
-              else ctx.fillText(glyph, x, y);
-              if (themeName === 'warm' && tail === 0) ctx.fillRect(x + 8, y + 3, 2, 2);
-            }
-          }
-          if (themeName === 'clean') {
-            ctx.globalAlpha = .45;
-            ctx.fillStyle = rain;
-            ctx.fillRect(0, (frame * 2) % height, width, 1);
-          }
-          ctx.globalAlpha = 1;
-        }
-      }
-      function animateRain() {
-        if (transferPanel.hidden) { animLoopRunning = false; return; }
-        drawPixelAnimation();
-        if (reducedMotion.matches) { animLoopRunning = false; return; }
-        window.requestAnimationFrame(animateRain);
-      }
-      reducedMotion.addEventListener('change', function (event) {
-        if (!event.matches && !transferPanel.hidden && !animLoopRunning) {
-          animLoopRunning = true;
-          window.requestAnimationFrame(animateRain);
-        }
-      });
-
-      function request(url, options) {
-        options = options || {};
-        options.headers = options.headers || {};
-        if (token) options.headers['X-Session-Key'] = token;
-        return fetch(url, options);
-      }
-      function activate(computer) {
-        loginPanel.hidden = true;
-        transferPanel.hidden = false;
-        connectionLabel.textContent = '已連線至 ' + computer;
-        document.getElementById('computer-label').textContent = computer;
-        setTransferState('waiting');
-      }
-      function checkSavedSession() {
-        if (!token) return;
-        request('/api/status').then(function (response) {
-          if (!response.ok) throw new Error('session');
-          return response.json();
-        }).then(function (data) { if (data.theme) applyTheme(data.theme); activate(data.computer); }).catch(function () {
-          token = '';
-          sessionStorage.removeItem('iphone-bridge-token');
-          connectionLabel.textContent = '準備連線';
-        });
-      }
-      function connectWithCode(code) {
-        loginMessage.classList.remove('error');
-        loginMessage.textContent = '正在確認連線碼…';
-        fetch('/api/connect', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ code:code }) })
-          .then(function (response) { return response.json().then(function (data) { if (!response.ok) throw new Error(data.error || '連線失敗'); return data; }); })
-          .then(function (data) { token = data.token; sessionStorage.setItem('iphone-bridge-token', token); if (data.theme) applyTheme(data.theme); loginMessage.textContent = ''; activate(data.computer); })
-          .catch(function (error) { loginMessage.classList.add('error'); loginMessage.textContent = error.message; });
-      }
-      document.getElementById('connect-form').addEventListener('submit', function (event) {
-        event.preventDefault();
-        var code = document.getElementById('code').value.trim();
-        connectWithCode(code);
-      });
-      disconnectButton.addEventListener('click', function () {
-        token = '';
-        sessionStorage.removeItem('iphone-bridge-token');
-        transferPanel.hidden = true;
-        loginPanel.hidden = false;
-        selectedFiles = [];
-        fileInput.value = '';
-        mediaInput.value = '';
-        renderFiles();
-        connectionLabel.textContent = '準備連線';
-      });
-      mediaButton.addEventListener('click', function () { mediaInput.click(); });
-      browseButton.addEventListener('click', function () { fileInput.click(); });
-      mediaInput.addEventListener('change', function () { addFiles(Array.from(mediaInput.files || [])); mediaInput.value = ''; });
-      fileInput.addEventListener('change', function () { addFiles(Array.from(fileInput.files || [])); fileInput.value = ''; });
-      clearSelectionButton.addEventListener('click', function () {
-        if (locked) return;
-        selectedFiles = [];
-        fileInput.value = '';
-        mediaInput.value = '';
-        renderFiles();
-        transferMessage.textContent = '';
-        transferMessage.classList.remove('error');
-        setTransferState('waiting');
-      });
-
-      function addFiles(files) {
-        if (!files.length) return;
-        setFiles(selectedFiles.concat(files));
-      }
-
-      function setFiles(files) {
-        selectedFiles = files;
-        if (!locked) setTransferState('waiting');
-        transferMessage.textContent = '';
-        transferMessage.classList.remove('error');
-        renderFiles();
-      }
-      function renderFiles() {
-        var totalBytes = selectedFiles.reduce(function (total, file) { return total + file.size; }, 0);
-        fileCount.textContent = selectedFiles.length ? selectedFiles.length + ' 個項目 · ' + formatSize(totalBytes) : '尚未選取';
-        clearSelectionButton.hidden = !selectedFiles.length;
-        if (!selectedFiles.length) {
-          fileList.innerHTML = '<div class="empty">選取的內容會顯示在這裡</div>';
-          sendButton.disabled = true;
-          sendButton.textContent = '選取檔案後即可傳送';
+      async function requestScreen() {
+        if (!activeUpload || document.hidden || !keepAwake || sentinel) return;
+        if (!canStayAwake) {
+          wakeStatus('此頁無法自動保持亮屏，請勿鎖定螢幕。');
           return;
         }
-        fileList.innerHTML = '';
-        selectedFiles.slice(0, 5).forEach(function (file, index) {
-          var row = document.createElement('div');
-          row.className = 'file-row';
-          row.style.setProperty('--row-index', index);
-          var icon = document.createElement('span');
-          icon.className = 'file-icon';
-          icon.textContent = file.type && file.type.indexOf('image/') === 0 ? '▧' : '▤';
-          var meta = document.createElement('span');
-          meta.className = 'file-meta';
-          var name = document.createElement('b');
-          name.textContent = file.name;
-          var size = document.createElement('small');
-          size.textContent = formatSize(file.size);
-          meta.append(name, size);
-          var status = document.createElement('span');
-          status.className = 'file-status';
-          status.textContent = '待傳送';
-          row.append(icon, meta, status);
-          fileList.appendChild(row);
-        });
-        if (selectedFiles.length > 5) {
-          var more = document.createElement('div');
-          more.className = 'empty';
-          more.textContent = '以及其他 ' + (selectedFiles.length - 5) + ' 個項目';
-          fileList.appendChild(more);
+        const id = ++wakeId;
+        wakeStatus('正在要求保持亮屏…');
+        wakeButton.hidden = true;
+        try {
+          const lock = await navigator.wakeLock.request('screen');
+          if (id !== wakeId || !activeUpload || document.hidden || !keepAwake) {
+            await lock.release();
+            return;
+          }
+          if (lock.released) {
+            wakeStatus('系統未能保持亮屏');
+            return;
+          }
+          sentinel = lock;
+          wakeStatus('傳送期間螢幕常亮',true);
+          lock.addEventListener('release', () => {
+            if (sentinel !== lock) return;
+            sentinel = null;
+            wakeStatus('系統已停止保持亮屏');
+          }, { once:true });
+        } catch {
+          if (id === wakeId) wakeStatus('系統未允許保持亮屏');
         }
-        sendButton.disabled = false;
-        sendButton.textContent = '傳送 ' + selectedFiles.length + ' 個項目　→';
       }
-      sendButton.addEventListener('click', function () { uploadSelected(); });
+      wakeButton.addEventListener('click', () => {
+        keepAwake = !sentinel;
+        if (keepAwake) requestScreen();
+        else releaseScreen();
+      });
 
-      function uploadSelected() {
-        if (locked || !selectedFiles.length) return;
-        locked = true;
-        setTransferState('sending');
-        sendButton.disabled = true;
-        mediaButton.disabled = true;
-        browseButton.disabled = true;
-        clearSelectionButton.disabled = true;
-        disconnectButton.disabled = true;
-        transferMessage.classList.remove('error');
-        progressWrap.hidden = false;
-        progressBar.style.width = '0%';
-        var files = selectedFiles.slice();
-        var index = 0;
-        var completed = 0;
-        function next() {
-          if (index >= files.length) {
-            transferMessage.textContent = '已成功接收 ' + completed + ' 個檔案。';
-            setTransferState('done');
-            selectedFiles = [];
-            fileInput.value = '';
-            mediaInput.value = '';
-            renderFiles();
-            finish();
-            return;
+      // File selection and the live session also work when storage is unavailable.
+      function rememberToken(value) {
+        if (token && token !== value) {
+          for (const item of files) {
+            if (!item.offset) continue;
+            item.offset = 0;
+            item.row.querySelector('.detail').textContent = formatSize(item.file.size) + ' · 需重新傳送';
           }
-          var file = files[index++];
-          if (file.size > 2 * 1024 * 1024 * 1024) {
-            fail(file.name + ' 超過單檔 2 GB 限制。');
-            return;
-          }
-          transferMessage.textContent = '正在傳送 ' + index + ' / ' + files.length + '：' + file.name;
-          var data = new FormData();
-          data.append('file', file, file.name);
-          var xhr = new XMLHttpRequest();
-          xhr.open('POST', '/api/upload');
-          xhr.setRequestHeader('X-Session-Key', token);
-          xhr.upload.onprogress = function (event) {
-            if (!event.lengthComputable) return;
-            var percent = ((completed + event.loaded / event.total) / files.length) * 100;
-            progressBar.style.width = percent + '%';
-          };
-          xhr.onload = function () {
-            if (xhr.status < 200 || xhr.status >= 300) {
-              var message = '上傳失敗：' + file.name;
-              try { message = JSON.parse(xhr.responseText).error || message; } catch (_) { }
-              if (xhr.status === 413) message = file.name + ' 超過單檔 2 GB 限制。';
-              fail(message);
-              if (xhr.status === 401) {
-                token = '';
-                sessionStorage.removeItem('iphone-bridge-token');
-                transferPanel.hidden = true;
-                loginPanel.hidden = false;
-                connectionLabel.textContent = '連線需要更新';
-                loginMessage.classList.add('error');
-                loginMessage.textContent = '連線已逾期，請重新掃描 QR Code 或輸入連線碼；未完成的檔案會留在此頁。';
-              }
-              return;
-            }
-            completed++;
-            progressBar.style.width = (completed / files.length * 100) + '%';
-            next();
-          };
-          xhr.onerror = function () { fail('網路中斷，無法傳送 ' + file.name + '。'); };
-          xhr.onabort = function () { fail('傳輸已取消。'); };
-          xhr.send(data);
         }
-        function fail(message) {
-          selectedFiles = files.slice(Math.max(0, index - 1));
-          renderFiles();
-          setTransferState('waiting');
-          transferMessage.classList.add('error');
-          transferMessage.textContent = message + (completed ? ' 已完成的檔案仍保留在電腦上；可重新傳送剩餘項目。' : ' 可確認連線後重試。');
-          finish();
-        }
-        function finish() {
-          locked = false;
-          sendButton.disabled = selectedFiles.length === 0;
-          mediaButton.disabled = false;
-          browseButton.disabled = false;
-          clearSelectionButton.disabled = !selectedFiles.length;
-          disconnectButton.disabled = false;
-          if (selectedFiles.length) sendButton.textContent = '重新傳送剩餘 ' + selectedFiles.length + ' 個項目　→';
-          setTimeout(function () { progressWrap.hidden = true; progressBar.style.width = '0'; }, 1100);
-        }
-        next();
+        token = value;
+        try {
+          if (value) sessionStorage.setItem(sessionKey, value);
+          else sessionStorage.removeItem(sessionKey);
+        } catch {}
       }
+      function message(target, text = '', error = false) {
+        target.textContent = text;
+        target.classList.toggle('error', error);
+      }
+      function applyTheme(value) {
+        const selected = themes.find(button => button.dataset.theme === value);
+        if (!selected) return;
+        ui.dataset.theme = document.documentElement.dataset.theme = value;
+        themes.forEach(button => button.setAttribute('aria-pressed', String(button === selected)));
+        el('theme-name').textContent = selected.title;
+        document.querySelector('meta[name="theme-color"]').content = getComputedStyle(ui).getPropertyValue('--page').trim();
+        try { localStorage.setItem(themeKey, value); } catch {}
+        updateTile();
+      }
+      themes.forEach(button => button.addEventListener('click', () => applyTheme(button.dataset.theme)));
+
+      // Only the small device tile animates. Draw one still frame with reduced motion.
+      const canvas = el('pixel-anim');
+      const deviceTile = canvas.parentElement;
+      const ctx = canvas.getContext('2d');
+      const rainStyles = {
+        clean: { columns:4, length:4, speed:1.6, chars:'01' },
+        studio:{ columns:5, length:6, speed:2.8, chars:'01ACEF+-<>/' },
+        warm:  { columns:4, length:3, speed:1.2, chars:'01:;_+=.' },
+        gba:   { columns:4, length:5, speed:2, chars:'01' }
+      };
+      const pixels = [['111','101','101','101','111'], ['010','110','010','010','111']];
+      const tubeStyles = {
+        clean: ['#24458b','#f9fdff','#3377ef','#80d4ff','#fff'],
+        studio:['#73cfbc','#15392f','#10aa8b','#60f3ca','#dbfff3'],
+        warm:  ['#415b3a','#fffcef','#da8937','#ffca60','#fff4c8'],
+        gba:   ['#bfda94','#2a432d','#7fa45b','#b3d577','#e3f5ad']
+      };
+      let tileTimer;
+      let frame = 18;
+      // Each logical pixel occupies two CSS pixels. The last liquid row is reserved for acknowledgement.
+      function drawTube(theme) {
+        const [ink,glass,liquid,surface,shine] = tubeStyles[theme];
+        const full = batchPercent === 100;
+        const level = full ? 7 : 21 - Math.floor(batchPercent * 14 / 100);
+        const block = (x,y,w,h,color) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(x*2,y*2,w*2,h*2);
+        };
+        block(7,5,11,3,ink);
+        block(8,7,9,14,ink);
+        block(9,21,7,1,ink);
+        block(10,22,5,1,ink);
+        block(8,6,9,1,glass);
+        block(9,7,7,13,glass);
+        block(10,20,5,1,glass);
+        block(11,21,3,1,glass);
+        if (batchPercent > 0) {
+          if (level < 20) block(9,level,7,20-level,liquid);
+          if (level <= 20) block(10,20,5,1,liquid);
+          block(11,21,3,1,liquid);
+          const inset = Math.max(0,level-19);
+          block(9+inset,level,7-2*inset,1,surface);
+          if (level < 17) {
+            block(13,18,1,1,surface);
+            block(11,16,1,1,shine);
+          }
+        }
+        block(10,8,1,6,shine);
+        for (let i = 0; i < 5; i++) block(i%2 ? 15 : 14,8+i*2,i%2 ? 1 : 2,1,ink);
+        if (full) {
+          block(17,14,6,6,ink);
+          block(18,16,1,1,glass);
+          block(19,17,1,1,glass);
+          block(20,16,1,1,glass);
+          block(21,15,1,1,glass);
+          block(4,9,3,1,surface);
+          block(5,8,1,3,surface);
+          block(18,2,3,1,surface);
+          block(19,1,1,3,surface);
+          return;
+        }
+        const tick = motion.matches ? 0 : frame % 14;
+        if (tick < 11) {
+          const y = Math.floor((level-4) * (tick/10) ** 2);
+          block(12,y,1,3,liquid);
+          block(11,y+2,3,2,liquid);
+          block(11,y+2,1,1,surface);
+        } else {
+          block(11,level-1,3,1,surface);
+          block(10,level-3,1,1,liquid);
+          block(14,level-2,1,1,liquid);
+        }
+      }
+      function updateTile() {
+        clearTimeout(tileTimer);
+        if (!ctx || document.hidden || transfer.hidden) return;
+        const style = getComputedStyle(ui);
+        const theme = ui.dataset.theme;
+        const settings = rainStyles[theme];
+        const head = style.getPropertyValue('--rain-head').trim();
+        const tail = style.getPropertyValue('--rain').trim();
+        const background = style.getPropertyValue('--rain-bg').trim();
+        ctx.setTransform(2,0,0,2,0,0);
+        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.textBaseline = 'top';
+
+        function draw() {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = background;
+          ctx.fillRect(0,0,50,50);
+          if (batchPercent !== null && !el('outgoing').hidden) {
+            drawTube(theme);
+            if (!motion.matches && activeUpload && batchPercent < 100) {
+              frame++;
+              tileTimer = setTimeout(draw,75);
+            }
+            return;
+          }
+          for (let i = 0; i < settings.columns; i++) {
+            const x = Math.floor((i + .5) * 50 / settings.columns) - 3;
+            const cycle = 50 + settings.length * 11;
+            const lead = Math.floor((frame * (settings.speed + i * .15) + i * 31) % cycle);
+            for (let j = 0; j < settings.length; j++) {
+              const y = lead - j * 11;
+              if (y < -10 || y >= 50) continue;
+              ctx.globalAlpha = j === 0 ? 1 : Math.max(.24, .88 - j * .12);
+              ctx.fillStyle = j === 0 ? head : tail;
+              const digit = settings.chars[(Math.floor(frame / 4) + i * 11 + j * 3) % settings.chars.length];
+              if (theme === 'gba') {
+                pixels[digit].forEach((row, r) => {
+                  for (let c = 0; c < row.length; c++) if (row[c] === '1') ctx.fillRect(x + c * 2, y + r * 2, 2, 2);
+                });
+              } else {
+                ctx.fillText(digit, x, y);
+                if (theme === 'warm' && j === 0) ctx.fillRect(x + 6, y + 2, 2, 2);
+              }
+            }
+          }
+          if (motion.matches) return;
+          frame++;
+          tileTimer = setTimeout(draw,115);
+        }
+        draw();
+      }
+      document.addEventListener('visibilitychange', () => {
+        updateTile();
+        if (document.hidden) {
+          if (activeUpload) wasAway = true;
+          releaseScreen();
+        } else if (wasAway) {
+          wasAway = false;
+          if (activeUpload) requestScreen();
+          if (!transfer.hidden) {
+            const target = activeUpload || retry ? el('action-bar') : el('summary');
+            if (!target.hidden) target.scrollIntoView({ block:'nearest' });
+          }
+        }
+      });
+      if (motion.addEventListener) motion.addEventListener('change', updateTile);
+      else motion.addListener(updateTile);
+
+      function showLogin(label, text, error = false) {
+        resetShares();
+        document.title = 'iPhone Bridge';
+        transfer.hidden = true;
+        login.hidden = false;
+        status.classList.remove('online');
+        status.textContent = label;
+        code.value = '';
+        code.removeAttribute('aria-invalid');
+        message(el('login-message'), text, error);
+        updateTile();
+      }
+      function activate(data) {
+        login.hidden = true;
+        transfer.hidden = false;
+        status.classList.add('online');
+        status.textContent = '已連線';
+        el('computer-label').textContent = data.computer || 'Windows 電腦';
+        code.value = '';
+        if (data.theme) applyTheme(data.theme);
+        if (retry) message(el('transfer-message'), '已重新配對，請確認電腦上的收件紀錄，再傳送剩餘項目。');
+        updateQueue();
+        refreshShares();
+      }
+
+      // The same request path restores a tab's session or exchanges a new pairing code.
+      async function pair(value) {
+        if (pairing) return;
+        pairing = true;
+        code.disabled = el('connect').disabled = true;
+        code.removeAttribute('aria-invalid');
+        el('connect-title').textContent = status.textContent = '連線中…';
+        message(el('login-message'));
+        const headers = token ? { 'X-Session-Key':token } : {};
+        const abort = new AbortController();
+        const timeout = setTimeout(() => abort.abort(), 12000);
+        try {
+          const options = { headers, signal:abort.signal, cache:'no-store', redirect:'error' };
+          if (value) {
+            headers['Content-Type'] = 'application/json';
+            options.method = 'POST';
+            options.body = JSON.stringify({ code:value });
+          }
+          const response = await fetch(value ? '/api/connect' : '/api/status', options);
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || (value && !data.token) || !data.computer) {
+            if (!value && response.status === 401) rememberToken('');
+            status.textContent = '尚未連線';
+            if (value && response.status === 401) {
+              code.value = '';
+              code.setAttribute('aria-invalid','true');
+            }
+            message(el('login-message'), data.error || '連線失敗，請確認電腦上的接收開關與連線碼。', true);
+            return;
+          }
+          if (value) rememberToken(data.token);
+          activate(data);
+        } catch {
+          status.textContent = '無法連線';
+          message(el('login-message'), '找不到接收電腦。請確認 Wi-Fi 和接收開關，再掃描電腦上的 QR Code。', true);
+        } finally {
+          clearTimeout(timeout);
+          code.disabled = el('connect').disabled = pairing = false;
+          el('connect-title').textContent = '連線';
+        }
+      }
+      code.addEventListener('input', () => {
+        code.value = code.value.replace(/[^0-9]/g,'').slice(0,8);
+        code.removeAttribute('aria-invalid');
+      });
+      el('connect-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!/^[0-9]{8}$/.test(code.value)) {
+          code.setAttribute('aria-invalid','true');
+          message(el('login-message'), '請輸入完整的 8 位數連線碼。', true);
+          code.focus();
+          return;
+        }
+        pair(code.value);
+      });
+      disconnect.addEventListener('click', async () => {
+        if (activeUpload || pairing) return;
+        if (files.length && !confirm('中斷連線會清除待傳清單和未完成的續傳暫存檔。確定要中斷嗎？')) return;
+        const key = token;
+        rememberToken('');
+        clearQueue();
+        showLogin('已中斷', '重新輸入電腦上的連線碼即可連線。');
+        try {
+          const response = await fetch('/api/disconnect', {
+            method:'POST', headers:{ 'X-Session-Key':key }, redirect:'error', keepalive:true
+          });
+          if (!response.ok && response.status !== 401) throw new Error();
+        } catch {
+          if (!pairing && !token) message(el('login-message'), '已從本頁登出。若要結束所有連線，請關閉電腦上的接收開關。');
+        }
+      });
 
       function formatSize(bytes) {
-        if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
-        if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
-        return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 ** 2) return Math.ceil(bytes / 1024) + ' KiB';
+        if (bytes < 1024 ** 3) return (bytes / 1024 ** 2).toFixed(1) + ' MiB';
+        return (bytes / 1024 ** 3).toFixed(2) + ' GiB';
       }
-      var zone = document.getElementById('drop-zone');
-      zone.addEventListener('dragover', function (event) { event.preventDefault(); zone.classList.add('drag'); });
-      zone.addEventListener('dragleave', function () { zone.classList.remove('drag'); });
-      zone.addEventListener('drop', function (event) { event.preventDefault(); zone.classList.remove('drag'); setFiles(Array.from(event.dataTransfer.files || [])); });
-      var scannedCode = new URLSearchParams(location.search).get('code');
-      if (scannedCode && /^[0-9]{8}$/.test(scannedCode)) {
-        history.replaceState(null, '', location.pathname);
-        document.getElementById('code').value = scannedCode;
-        connectWithCode(scannedCode);
-      } else {
-        checkSavedSession();
+      function makeRow(file, index) {
+        const row = document.createElement('li');
+        row.className = 'item';
+        row.style.setProperty('--delay', Math.min(index, 4) * 35 + 'ms');
+        row.innerHTML = '<span class="preview"><svg aria-hidden="true"><use/></svg></span>' +
+          '<div class="meta"><b dir="auto"></b><span class="detail"></span></div>' +
+          '<button type="button" class="remove"><svg aria-hidden="true"><use href="#remove"/></svg></button>';
+        const kind = file.type.startsWith('image/') ? 'photo' : file.type.startsWith('video/') ? 'movie' : 'document';
+        row.querySelector('use').setAttribute('href', '#' + kind);
+        row.querySelector('b').textContent = file.name;
+        row.querySelector('b').title = file.name;
+        row.querySelector('.detail').textContent = formatSize(file.size);
+        const remove = row.querySelector('button');
+        remove.setAttribute('aria-label', '移除 ' + file.name);
+        // One ID per selection, even for two intentionally selected copies of the same file.
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          byte => byte.toString(16).padStart(2, '0')).join('');
+        const item = { file, row, remove, id, attempted:false };
+        remove.addEventListener('click', () => {
+          if (activeUpload) return;
+          const position = files.indexOf(item);
+          if (position < 0) return;
+          files.splice(position,1);
+          discardPartial(item);
+          removeRow(item);
+          retry = !!files[0]?.attempted;
+          message(el('transfer-message'));
+          updateQueue();
+          const adjacent = files[position] || files[position - 1];
+          (adjacent ? adjacent.remove : pickers[0]).focus({preventScroll:true});
+        });
+        previews.set(row,item);
+        return item;
       }
+      // Only decode small raster previews near the viewport. Video and document data stay untouched.
+      const thumbnails = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const row = entry.target;
+          const item = previews.get(row);
+          if (!item) continue;
+          if (!entry.isIntersecting) {
+            releasePreview(item);
+            continue;
+          }
+          if (item.preview) continue;
+          const preview = new Image();
+          preview.alt = '';
+          preview.decoding = 'async';
+          preview.onerror = () => preview.remove();
+          item.preview = URL.createObjectURL(item.file);
+          preview.src = item.preview;
+          row.querySelector('.preview').append(preview);
+        }
+      }, { root:list }) : null;
+      function releasePreview(item) {
+        if (!item.preview) return;
+        item.row.querySelector('img')?.remove();
+        URL.revokeObjectURL(item.preview);
+        item.preview = null;
+      }
+      function removeRow(item) {
+        if (thumbnails) thumbnails.unobserve(item.row);
+        releasePreview(item);
+        previews.delete(item.row);
+        item.row.remove();
+      }
+      function clearQueue() {
+        files.forEach(item => { discardPartial(item); removeRow(item); });
+        files.length = 0;
+        retry = false;
+        el('receipt').replaceChildren();
+        el('summary').hidden = true;
+        message(el('transfer-message'));
+        updateQueue();
+      }
+      clear.addEventListener('click', () => {
+        if (!activeUpload && (files.length < 2 || confirm('清除待傳清單和續傳暫存檔？手機原始檔案會保留。'))) clearQueue();
+      });
+      function addFiles(selection, camera = false) {
+        if (activeUpload || !selection.length) return;
+        const rejected = [];
+        const fragment = document.createDocumentFragment();
+        for (const file of selection) {
+          if (file.size > maxBytes) {
+            rejected.push(file.name);
+            continue;
+          }
+          if (!files.length) {
+            el('receipt').replaceChildren();
+            el('summary').hidden = true;
+          }
+          const item = makeRow(file, fragment.childElementCount);
+          if (camera) {
+            item.camera = true;
+            item.row.querySelector('.detail').textContent = '拍照即傳 · ' + formatSize(file.size);
+            files.unshift(item);
+          } else files.push(item);
+          fragment.append(item.row);
+          if (thumbnails && /^image\/(jpeg|png|webp|avif|heic|heif)$/i.test(file.type) && file.size <= 20 * 1024 ** 2)
+            thumbnails.observe(item.row);
+        }
+        if (camera) list.prepend(fragment);
+        else list.append(fragment);
+        const other = rejected.length > 1 ? '等 ' + rejected.length + ' 個檔案' : '';
+        message(el('transfer-message'), rejected.length ? '「' + rejected[0] + '」' + other + '超過 64 GiB，未加入清單。' : '', !!rejected.length);
+        updateQueue();
+      }
+      [el('media-input'),el('file-input')].forEach((input, i) => {
+        pickers[i].addEventListener('click', () => input.click());
+        input.addEventListener('change', () => {
+          addFiles(input.files);
+          input.value = '';
+        });
+      });
+      const cameraInput = el('camera-input');
+      el('camera').addEventListener('click', () => cameraInput.click());
+      cameraInput.addEventListener('change', () => {
+        const photo = cameraInput.files[0];
+        cameraInput.value = '';
+        if (!photo || activeUpload || !token || transfer.hidden || el('outgoing').hidden || files[0]?.camera) return;
+        if (photo.type && !photo.type.startsWith('image/')) {
+          message(el('transfer-message'), '請選擇一張照片。其他格式可用「瀏覽檔案」加入清單。', true);
+          el('action-bar').hidden = false;
+          return;
+        }
+        addFiles([photo],true);
+        if (files[0]?.camera) upload();
+      });
+      const zone = el('drop-zone');
+      zone.addEventListener('dragover', event => {
+        event.preventDefault();
+        if (!activeUpload) zone.classList.add('drag');
+      });
+      zone.addEventListener('dragleave', event => {
+        if (!zone.contains(event.relatedTarget)) zone.classList.remove('drag');
+      });
+      zone.addEventListener('drop', event => {
+        event.preventDefault();
+        zone.classList.remove('drag');
+        addFiles(event.dataTransfer.files);
+      });
+
+      // Fetch only metadata here. The browser streams each requested file directly into its downloads.
+      const phoneTab = el('to-phone');
+      const pcTab = el('to-pc');
+      const shareList = el('share-list');
+      const shareHint = el('shares-hint');
+      const refresh = el('refresh');
+      const shareMessage = el('share-message');
+      let shareRequest = null;
+      let lastShares = '';
+      let checkingDownload = false;
+      let outgoingStatus = null;
+
+      function showDirection(incoming) {
+        if (activeUpload) return;
+        if (incoming && !outgoingStatus) {
+          outgoingStatus = { label:status.textContent, online:status.classList.contains('online'), title:document.title };
+          status.textContent = '已連線';
+          status.classList.add('online');
+          document.title = '從電腦接收 · iPhone Bridge';
+          el('tube-label').hidden = true;
+        } else if (!incoming && outgoingStatus) {
+          status.textContent = outgoingStatus.label;
+          status.classList.toggle('online',outgoingStatus.online);
+          document.title = outgoingStatus.title;
+          el('tube-label').hidden = batchPercent !== 100;
+          outgoingStatus = null;
+        }
+        el('incoming').hidden = !incoming;
+        el('outgoing').hidden = incoming;
+        transfer.setAttribute('aria-labelledby', incoming ? 'shares-title' : 'transfer-title');
+        phoneTab.setAttribute('aria-pressed',String(incoming));
+        pcTab.setAttribute('aria-pressed',String(!incoming));
+        updateTile();
+        if (incoming) refreshShares();
+      }
+      pcTab.addEventListener('click', () => showDirection(false));
+      phoneTab.addEventListener('click', () => showDirection(true));
+      refresh.addEventListener('click', () => {
+        message(shareMessage);
+        refreshShares();
+      });
+      function resetShares() {
+        if (shareRequest) shareRequest.abort();
+        shareRequest = null;
+        lastShares = '';
+        checkingDownload = false;
+        refresh.disabled = false;
+        shareList.replaceChildren();
+        shareHint.textContent = '正在取得清單…';
+        el('share-count').hidden = true;
+        message(shareMessage);
+        showDirection(false);
+      }
+      function renderShares(entries) {
+        const signature = JSON.stringify(entries);
+        if (lastShares === signature) return;
+        lastShares = signature;
+        const badge = el('share-count');
+        badge.hidden = !entries.length;
+        badge.textContent = entries.length;
+        const size = entries.reduce((sum,entry) => sum + entry.size,0);
+        shareHint.textContent = entries.length ? entries.length + ' 個檔案 · ' + formatSize(size) + '　點選下載，儲存到手機。' :
+          '目前沒有可下載的檔案。請先在電腦上選擇要分享的檔案。';
+        const rows = document.createDocumentFragment();
+        for (const entry of entries) {
+          const row = document.createElement('li');
+          row.className = 'item';
+          row.innerHTML = '<span class="preview"><svg aria-hidden="true"><use href="#document"/></svg></span>' +
+            '<div class="meta"><b dir="auto"></b><span class="detail"></span></div>' +
+            '<button class="link" type="button"><svg aria-hidden="true"><use href="#down"/></svg>下載</button>';
+          row.querySelector('b').textContent = entry.name;
+          row.querySelector('.detail').textContent = formatSize(entry.size);
+          const button = row.querySelector('button');
+          button.setAttribute('aria-label','下載 ' + entry.name);
+          button.addEventListener('click', () => download(entry));
+          rows.append(row);
+        }
+        shareList.replaceChildren(rows);
+      }
+      async function refreshShares(forDownload = false) {
+        if (!token || transfer.hidden || document.hidden || activeUpload) return;
+        if (shareRequest) {
+          if (!forDownload) return;
+          shareRequest.abort();
+        }
+        const key = token;
+        const controller = shareRequest = new AbortController();
+        const timer = setTimeout(() => controller.abort(),10000);
+        refresh.disabled = true;
+        try {
+          const response = await fetch('/api/shares', {
+            headers:{ 'X-Session-Key':key }, signal:controller.signal, cache:'no-store', redirect:'error'
+          });
+          if (controller !== shareRequest || token !== key || activeUpload) return;
+          if (response.status === 401) {
+            rememberToken('');
+            showLogin('需要重新連線', '連線已逾期。請在此頁輸入電腦上的連線碼，重新配對。', true);
+            return;
+          }
+          if (!response.ok) throw new Error();
+          const data = await response.json();
+          if (controller !== shareRequest || token !== key || activeUpload) return;
+          if (!Array.isArray(data.files)) throw new Error();
+          renderShares(data.files);
+          return data.files;
+        } catch {
+          if (controller === shareRequest && token === key) {
+            const error = '無法更新清單，請確認 Wi-Fi 和電腦的接收開關，再按「重新整理」。';
+            if (shareHint.textContent !== error) shareHint.textContent = error;
+            el('share-count').hidden = true;
+            lastShares = '';
+            shareList.replaceChildren();
+          }
+        } finally {
+          clearTimeout(timer);
+          if (controller === shareRequest) {
+            shareRequest = null;
+            refresh.disabled = false;
+          }
+        }
+      }
+      async function download(entry) {
+        if (checkingDownload || !token) return;
+        const key = token;
+        checkingDownload = true;
+        message(shareMessage,'正在確認檔案…');
+        try {
+          const latest = await refreshShares(true);
+          if (key !== token || transfer.hidden) return;
+          if (!latest || document.hidden || el('incoming').hidden) {
+            message(shareMessage);
+            return;
+          }
+          if (!latest.some(file => file.id === entry.id && file.name === entry.name && file.size === entry.size)) {
+            message(shareMessage,'這個檔案已更新或停止分享，請重新選擇。',true);
+            return;
+          }
+          // Reuse at most four frame targets, matching the PC's simultaneous download slots.
+          const frameName = 'download-' + (downloadIndex++ % 4);
+          let target = el(frameName);
+          if (!target) {
+            target = document.createElement('iframe');
+            target.hidden = true;
+            target.id = target.name = frameName;
+            target.title = '接收電腦檔案';
+            document.body.append(target);
+          }
+          target.onload = () => {
+            // Attachment responses stay in the browser download manager. Only errors navigate the frame.
+            try {
+              const doc = target.contentDocument;
+              if (!doc || doc.URL === 'about:blank') return;
+              const reason = doc.contentType === 'text/plain' ? doc.body?.textContent.trim() : '';
+              if (key === token) message(shareMessage,reason || '無法下載，請稍後重新整理清單再試。',true);
+              target.remove();
+            } catch {}
+          };
+          const form = document.createElement('form');
+          form.hidden = true;
+          form.method = 'post';
+          form.enctype = 'application/x-www-form-urlencoded';
+          form.action = '/api/download';
+          form.target = target.name;
+          for (const [name,value] of [['sessionKey', key],['id',entry.id]]) {
+            const field = document.createElement('input');
+            field.type = 'hidden';
+            field.name = name;
+            field.value = value;
+            form.append(field);
+          }
+          document.body.append(form);
+          try { form.submit(); }
+          finally { setTimeout(() => form.remove(),0); }
+          message(shareMessage,'已送出下載要求。請在瀏覽器的下載項目查看進度。');
+        } catch {
+          if (key === token) message(shareMessage,'無法開始下載，請重新整理後再試。',true);
+        } finally {
+          if (key === token) checkingDownload = false;
+        }
+      }
+      let downloadIndex = 0;
+      setInterval(() => refreshShares(),20000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshShares();
+      });
+
+      function updateQueue() {
+        const count = files.length;
+        const busy = !!activeUpload;
+        const totalBytes = files.reduce((sum,item) => sum + item.file.size, 0);
+        const complete = !count && !el('summary').hidden && batchPercent === 100;
+        if (!busy && !complete) {
+          batchPercent = null;
+          el('tube-label').hidden = true;
+          document.title = retry && !transfer.hidden ? '等待繼續 · iPhone Bridge' : 'iPhone Bridge';
+        }
+        el('file-count').textContent = count ? count + ' 個 · ' + formatSize(totalBytes) : '';
+        el('queue').hidden = complete;
+        el('empty').hidden = !!count;
+        clear.hidden = !count || busy;
+        pickers.forEach(button => button.disabled = busy);
+        el('camera').disabled = busy || !!files[0]?.camera;
+        phoneTab.disabled = busy;
+        disconnect.disabled = busy;
+        files.forEach(item => item.remove.hidden = busy);
+        el('progress-wrap').hidden = !busy;
+        // Keep the tube beside the progress meter even when a long queue pushes the header off screen.
+        const tileContainer = busy ? el('progress-wrap') : deviceTile;
+        if (canvas.parentElement !== tileContainer) tileContainer.prepend(canvas);
+        el('action-bar').classList.toggle('active',!!count);
+        el('action-bar').hidden = complete && !el('transfer-message').textContent;
+        send.hidden = el('tip').hidden = complete;
+        if (busy || (!retry && !transfer.hidden)) {
+          status.textContent = busy ? '傳送中' : complete ? '傳送完成' : '已連線';
+          status.classList.add('online');
+        }
+        send.disabled = !count;
+        send.classList.toggle('pause',busy);
+        el('send-symbol').setAttribute('href', busy ? '#pause' : retry ? '#retry' : '#send-icon');
+        el('send-title').textContent = busy ? '暫停傳送' : !count ? '傳送到電腦' :
+          files[0].camera ? '繼續傳送這張照片' :
+          (retry ? '繼續傳送 ' : '傳送 ') + count + ' 個項目';
+        updateTile();
+      }
+      function showProgress(fraction, confirmed = false) {
+        // The server confirms the completed write separately from the network transfer.
+        const percent = confirmed ? 100 : Math.min(99, Math.floor(fraction * 100));
+        if (batchPercent === percent) return;
+        batchPercent = percent;
+        el('tube-label').hidden = !confirmed;
+        el('tube-label').textContent = confirmed ? '100% · 已儲存' : percent + '%';
+        document.title = percent + '% · iPhone Bridge';
+        el('meter').setAttribute('aria-valuenow',percent);
+        el('progress-percent').textContent = percent + '%';
+        el('progress-bar').style.transform = 'scaleX(' + percent / 100 + ')';
+        if (motion.matches || confirmed) updateTile();
+      }
+      async function discardPartial(item) {
+        if (!token || !item.attempted || item.file.size <= chunkBytes) return;
+        const key = token;
+        const headers = { 'X-Session-Key':key, 'X-Transfer-Id':item.id };
+        // A pause can race the initial resume request. Allow the PC to release that request first.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          if (token !== key) return;
+          try {
+            const response = await fetch('/api/resume', { method:'DELETE', headers, keepalive:true, redirect:'error' });
+            if (response.ok || response.status === 401) return;
+            if (response.status !== 409) break;
+          } catch {}
+          if (!attempt) await new Promise(resolve => setTimeout(resolve,750));
+        }
+        if (token === key && !activeUpload) {
+          message(el('transfer-message'),'無法立即清除暫存檔，電腦會在閒置 30 分鐘後清除。',true);
+          el('action-bar').hidden = false;
+        }
+      }
+      const pausedError = () => new DOMException('傳送已暫停。','AbortError');
+
+      // A single pause button cancels the current request or the wait between attempts.
+      function requestTransfer(url, headers, body, onProgress) {
+        const signal = activeUpload.signal;
+        return new Promise((resolve,reject) => {
+          if (signal.aborted) return reject(pausedError());
+          const xhr = new XMLHttpRequest();
+          xhr.open(body === null ? 'GET' : 'POST',url);
+          xhr.responseType = 'json';
+          xhr.timeout = url === '/api/resume' || url === '/api/receipt' ? 15000 : 120000;
+          for (const [name,value] of Object.entries(headers)) xhr.setRequestHeader(name,value);
+          if (onProgress) xhr.upload.onprogress = event => {
+            if (event.lengthComputable && event.total) onProgress(event.loaded / event.total);
+          };
+          const cancel = () => xhr.abort();
+          signal.addEventListener('abort',cancel,{ once:true });
+          xhr.onloadend = () => signal.removeEventListener('abort',cancel);
+          xhr.onabort = () => reject(pausedError());
+          xhr.onerror = xhr.ontimeout = () => reject(Object.assign(
+            new Error('連線中斷，請確認 Wi-Fi 和電腦的接收開關。'), { status:0 }));
+          xhr.onload = () => {
+            if (xhr.status === 204 && url === '/api/receipt') return resolve(null);
+            if (xhr.status === 200 && xhr.response) return resolve(xhr.response);
+            const error = new Error(xhr.response?.error || '電腦未確認收件，請稍後再試。');
+            error.status = xhr.status;
+            reject(error);
+          };
+          xhr.send(body);
+        });
+      }
+      function waitForRetry(ms) {
+        const signal = activeUpload.signal;
+        return new Promise((resolve,reject) => {
+          if (signal.aborted) return reject(pausedError());
+          const cancel = () => {
+            clearTimeout(timer);
+            reject(pausedError());
+          };
+          const timer = setTimeout(() => {
+            signal.removeEventListener('abort',cancel);
+            resolve();
+          },ms);
+          signal.addEventListener('abort',cancel,{ once:true });
+        });
+      }
+      function savedName(result, file) {
+        if (!result.name || result.size !== file.size) throw new Error('收件資料不符，請查看電腦上的收件紀錄。');
+        return result.name;
+      }
+      async function sendSmall(item,headers,label,progress) {
+        const file = item.file;
+        if (item.attempted) {
+          el('progress-count').textContent = '正在確認電腦是否已儲存…';
+          const receipt = await requestTransfer('/api/receipt',headers,null);
+          if (receipt) return savedName(receipt,file);
+        }
+        item.attempted = true;
+        el('progress-count').textContent = label;
+        const data = new FormData();
+        data.append('file',file,file.name);
+        const result = await requestTransfer('/api/upload',headers,data,progress);
+        return savedName(result,file);
+      }
+      async function sendLarge(item,headers,label,progress) {
+        const { file } = item;
+        el('progress-count').textContent = item.attempted ? '正在確認續傳位置…' : '正在準備傳送…';
+        item.attempted = true;
+        const metadata = JSON.stringify({ name:file.name, size:file.size, lastModified:file.lastModified });
+        let result = await requestTransfer('/api/resume',{ ...headers, 'Content-Type':'application/json' },metadata);
+        if (!result.complete && result.chunkSize !== chunkBytes) throw new Error('電腦與手機的傳輸版本不符，請重新連線。');
+        el('progress-count').textContent = label;
+        // Advance only by durable offsets acknowledged by the PC. A lost reply is recovered by /resume.
+        for (;;) {
+          const offset = result.offset;
+          if (result.complete === true && offset === file.size) return savedName(result,file);
+          if (!Number.isSafeInteger(offset) || offset < 0 || offset >= file.size || result.complete || offset % chunkBytes)
+            throw new Error('電腦回報的續傳位置不符，請稍後再試。');
+          item.offset = offset;
+          progress(offset / file.size);
+          const caption = (item.camera ? '拍照即傳 · ' : '') + formatSize(file.size);
+          item.row.querySelector('.detail').textContent = caption + (offset ? ' · 已接收 ' + formatSize(offset) : '');
+          const end = Math.min(offset + chunkBytes,file.size);
+          result = await requestTransfer('/api/chunk',{
+            ...headers, 'X-File-Offset':String(offset), 'Content-Type':'application/octet-stream'
+          },file.slice(offset,end,'application/octet-stream'));
+          if (result.offset !== end && !result.complete) throw new Error('未確認這個區塊，請重試。');
+        }
+      }
+      async function sendFile(item, batch, progress) {
+        const headers = {
+          'X-Session-Key':token, 'X-Transfer-Id':item.id, 'X-File-Size':String(item.file.size),
+          'X-Batch-Bytes':String(batch.total), 'X-Batch-Sent':String(batch.sent),
+          'X-Batch-Index':String(batch.index), 'X-Batch-Count':String(batch.count)
+        };
+        const label = item.camera ? '正在傳送照片' : '正在傳送 ' + batch.index + ' / ' + batch.count;
+        const transmit = item.file.size > chunkBytes ? sendLarge : sendSmall;
+        const delays = [1000,2500,5000];
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await transmit(item,headers,label,progress);
+          } catch (error) {
+            if (activeUpload.signal.aborted) throw pausedError();
+            if (attempt >= delays.length || ![0,408,409,429,502,503,504].includes(error.status)) throw error;
+            progress((item.offset || 0) / (item.file.size || 1));
+            el('progress-count').textContent = '等待重試 ' + (attempt + 1) + ' / ' + delays.length;
+            await waitForRetry(delays[attempt]);
+          }
+        }
+      }
+      async function upload() {
+        if (activeUpload) {
+          activeUpload.abort();
+          return;
+        }
+        if (!files.length || !token) return;
+        // The camera item is always its own batch, even when retried above a paused queue.
+        const cameraOnly = !!files[0].camera;
+        const count = cameraOnly ? 1 : files.length;
+        const total = cameraOnly ? files[0].file.size : files.reduce((sum,item) => sum + item.file.size,0);
+        let sent = 0;
+        let completed = 0;
+        const summary = el('summary');
+        const receipt = el('receipt');
+        summary.open = false;
+        summary.hidden = true;
+        el('tip').open = false;
+        retry = false;
+        message(el('transfer-message'));
+        activeUpload = new AbortController();
+        try {
+          while (completed < count) {
+            const item = files[0];
+            const file = item.file;
+            item.row.classList.add('current');
+            list.scrollTop = 0;
+            el('progress-file').textContent = file.name;
+            showProgress(total ? sent / total : completed / count);
+            if (!completed) {
+              updateQueue();
+              if (keepAwake) requestScreen();
+              else wakeStatus('未啟用螢幕常亮');
+            }
+            const name = await sendFile(item, { total, sent, index:completed + 1, count }, fraction => {
+              showProgress(total ? (sent + file.size * fraction) / total : (completed + fraction) / count);
+              if (fraction >= 1) el('progress-count').textContent = '等待電腦確認收件';
+            });
+            const record = document.createElement('li');
+            record.dir = 'auto';
+            record.textContent = name;
+            receipt.append(record);
+            sent += file.size;
+            completed++;
+            files.shift();
+            removeRow(item);
+            if (!cameraOnly) el('file-count').textContent = '剩餘 ' + files.length + ' 個 · ' + formatSize(total - sent);
+          }
+          showProgress(1,true);
+          if (cameraOnly && files.length) {
+            retry = !!files[0].attempted;
+            if (retry) {
+              status.textContent = '已暫停';
+              status.classList.remove('online');
+            }
+            message(el('transfer-message'),'照片已傳到電腦，另外 ' + files.length + ' 個項目仍在待傳清單。');
+          }
+        } catch (error) {
+          retry = true;
+          files[0]?.row.classList.remove('current');
+          if (error.status === 401) {
+            rememberToken('');
+            showLogin('需要重新連線', '配對已失效，剩餘 ' + files.length + ' 個項目已保留。請在此頁輸入新的連線碼，未完成的檔案需從頭傳送。', true);
+          } else {
+            const paused = error.name === 'AbortError';
+            status.textContent = paused ? '已暫停' : '傳送中斷';
+            status.classList.remove('online');
+            const saved = completed ? '這一批已儲存 ' + completed + ' 個檔案。' : '';
+            const current = files[0];
+            const progress = current?.offset ? '此檔案已接收 ' + formatSize(current.offset) + '。' : '';
+            const next = current?.file.size > chunkBytes ?
+              '在此頁繼續傳送即可，閒置 30 分鐘後需重傳。' : '繼續時會先確認電腦是否已儲存。';
+            message(el('transfer-message'),error.message + saved + progress + next,!paused);
+          }
+        } finally {
+          activeUpload = null;
+          releaseScreen();
+          summary.hidden = !receipt.childElementCount;
+          el('summary-title').textContent = '電腦已儲存 ' + receipt.childElementCount + ' 個檔案';
+          updateQueue();
+          if (!retry && !document.hidden) transfer.scrollIntoView({ block:'nearest' });
+        }
+      }
+      send.addEventListener('click', upload);
+
+      try {
+        token = sessionStorage.getItem(sessionKey) || '';
+        applyTheme(localStorage.getItem(themeKey) || 'clean');
+      } catch {}
+      const scanned = new URLSearchParams(location.hash.slice(1)).get('code') ||
+        new URLSearchParams(location.search).get('code');
+      if (scanned) {
+        try { history.replaceState(null, '', location.pathname); } catch {}
+      }
+      if (scanned && /^[0-9]{8}$/.test(scanned)) pair(scanned);
+      else if (token) pair();
     })();
   </script>
 </body>
