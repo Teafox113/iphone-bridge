@@ -2,6 +2,15 @@
 
 優先保留「同一個私人 Wi-Fi，電腦開啟接收，手機掃碼傳檔」的流程。基本傳輸不需要帳號、雲端空間或手機 App。
 
+## v0.5.0 已實作
+
+| 功能 | 可用範圍 | 後續驗證 |
+| --- | --- | --- |
+| 工作列進度與通知 | 縮小時顯示進度，整批收件後可由通知開啟資料夾，設定可關閉提醒 | Windows 勿擾模式、Explorer 重啟、安裝版與免安裝版的通知顯示 |
+| [純網頁版](../browser/README.md) | 單一 HTML，交換邀請及回覆碼後以 WebRTC 雙向直傳。支援暫存下載和部分瀏覽器的直接寫檔 | 已測同機分頁配對、文字與檔案，待驗證跨裝置 Wi-Fi、相機和不同瀏覽器 |
+| [Android 測試版](../native/android/README.md) | 使用者啟動的前景服務，切換 App 後可繼續分段上傳到 Windows | 已驗證 APK 建置與測試簽章，待實機驗證省電、鎖屏及長時間續傳 |
+| [iOS 原生專案](../native/ios/README.md) | 以檔案為來源的背景 URLSession，每次一檔，失敗可查回條並重傳 | 已通過裝置與模擬器未簽署編譯，待 Apple 簽署、實機驗證及分發 |
+
 ## v0.4.0 已實作
 
 | 功能 | 可用範圍 | 後續驗證 |
@@ -27,18 +36,15 @@
 | --- | --- | --- | --- |
 | 高 | 連線疑難排解 | 顯示目前使用的網卡、同網段提示、手動網址及常見訪客網路問題。提供可預覽、隱去連線碼的診斷摘要 | 低，沿用網卡選單 |
 | 高 | 降低首次使用加密的門檻 | 評估由原生配對核對裝置身分，簡化憑證管理並保留純區網使用 | 高，須兼顧手機免安裝流程與信任建立 |
-| 中 | 工作列與傳送通知 | 視窗縮小時顯示進度，整批完成只通知一次，按通知開啟所在資料夾 | 低至中，免安裝版需另驗證 |
 | 中 | 多人活動收件 | 建立每場活動的資料夾和限時 QR，限制總容量與檔案種類，參與者只能上傳 | 中至高，建議先做裝置管理與配額 |
 | 中 | 可用容量預警 | 空間不足時在傳送前提示，考慮同時傳送的其他裝置 | 低至中，網路磁碟需保留無法預估狀態 |
 | 中 | 原圖與相容副本 | 可選擇保留 HEIC 原圖並另產生 JPEG，或分享時另存去除定位資訊的副本 | 中，先確認編解碼器、色彩與中繼資料 |
-| 探索 | 真正的背景傳送 | 選配 iOS 或 Android 原生傳送器。保留預設掃碼網頁，給經常傳大檔的使用者另一種入口 | 高，需實機驗證相簿權限、鎖屏、切換網路與中斷恢復 |
-| 探索 | 電腦也只開瀏覽器 | 評估 WebRTC 配對與儲存檔案的瀏覽器差異，分別比較完全離線與使用配對服務的流程 | 高，須明確標示配對是否連外 |
 
 ## 手機休眠與可靠性
 
 - **目前版本**　前景傳送是最穩定的流程。一般私有 IP 的 HTTP 網頁無法要求螢幕常亮。在支援的安全環境中，頁面可在傳送期間嘗試取得亮屏權限。系統仍可能拒絕或收回。[Screen Wake Lock 說明](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API)
 - **短期**　保留同一頁與同一配對中的分塊續傳。下一步可評估分頁被回收後，由使用者重新選擇原檔、比對內容後接續。[瀏覽器頁面生命週期](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
-- **長期**　iOS 可評估以檔案為來源的背景 URLSession，Android 14 起可評估使用者啟動的資料傳輸工作。兩者的觸發時機與持續時間仍受系統管理。[Apple 背景傳輸限制](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background) · [Android 資料傳輸工作](https://developer.android.com/develop/background-work/background-tasks/uidt)
+- **原生傳送器**　維持網頁掃碼流程，另外提供背景上傳選項。下一步驗證 iOS 暫存空間與重新排程，以及 Android 省電和長時間服務限制。[Apple 背景傳輸限制](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background) · [Android 前景服務時限](https://developer.android.com/develop/background-work/services/fgs/timeout)
 
 ## 發布前值得驗證的情境
 

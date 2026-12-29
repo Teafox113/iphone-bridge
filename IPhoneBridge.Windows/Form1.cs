@@ -75,10 +75,11 @@ public sealed partial class Form1 : Form
         AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        if (Icon is not null)
+        // Keep a full-resolution tile for the header, independent of the Shell's small icon.
+        using (var tile = typeof(Form1).Assembly.GetManifestResourceStream("IPhoneBridge.Windows.icon-preview.png"))
         {
-            using var logo = new Icon(Icon, 64, 64);
-            _brand.Image = logo.ToBitmap();
+            using var logo = new Bitmap(tile!);
+            _brand.Image = new Bitmap(logo);
         }
         var working = Screen.FromPoint(Cursor.Position).WorkingArea;
         MinimumSize = new Size(U(466), U(470));
@@ -91,6 +92,7 @@ public sealed partial class Form1 : Form
         BuildFolderAndFiles();
         BuildSharing();
         BuildOptions();
+        BuildTaskbar();
         ApplyStyle();
         SelectNetwork();
         UpdateState();
@@ -132,6 +134,7 @@ public sealed partial class Form1 : Form
         {
             if (!Running) return;
             _progress = progress;
+            if (progress.Saved && progress.Index == progress.Count) QueueNotification(progress.Count, 0);
             if (_uploads <= 1) _incomingRate.Record(progress);
             UpdateProgress();
         });
@@ -581,6 +584,7 @@ public sealed partial class Form1 : Form
         _tubeDetail.Top = U(rate.Length > 0 ? 105 : 116);
         _percent.Top = U(rate.Length > 0 ? 79 : 86);
         _percent.Text = percent.HasValue ? $"{percent}%" : "";
+        SetTaskbar(percent);
         _tube.Display(_theme, running, percent, (_uploads > 0 && !concurrent && !Complete) || (_downloads > 0 && _uploads == 0));
         _tips.SetToolTip(_tubeDetail, _tubeDetail.Text);
         _tips.SetToolTip(_status, _sessions > 0 ? "已配對的工作階段數，關閉手機頁面後可能仍會計入。停止接收可清除所有配對。" : _status.Text);
@@ -973,6 +977,7 @@ public sealed partial class Form1 : Form
             _batchTimer.Dispose();
             _networkTimer.Dispose();
             _serviceTimer.Dispose();
+            DisposeTaskbar();
             _tls?.Dispose();
             _noticeTimer.Dispose();
             _networkMenu.Dispose();

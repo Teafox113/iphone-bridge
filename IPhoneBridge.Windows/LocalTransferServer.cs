@@ -20,12 +20,13 @@ public sealed record TransferProgress(string Name, long Received, long? Total, i
 public sealed partial class LocalTransferServer
 {
     private const long MaxFileBytes = 2L * 1024 * 1024 * 1024;
-    private const long MaxRequestBytes = MaxFileBytes + 1024 * 1024;
+    private const long MultipartOverhead = 1024 * 1024;
     private const int MaxSessions = 32;
     private const int MaxUploads = 4;
     private const string SessionHeader = "X-Session-Key";
     private const string TransferHeader = "X-Transfer-Id";
-    private const string FileTooLarge = "單一檔案不可超過 2 GB。";
+    private const string FileTooLarge = "單一表單檔案不可超過 2 GiB。";
+    private const string NativeFileTooLarge = "單一檔案不可超過 64 GiB。";
     private const string InvalidUpload = "未收到完整的檔案，請重新傳送。";
     private const string SessionExpired = "配對已失效，請重新掃描電腦上的 QR Code。";
 
@@ -66,6 +67,7 @@ public sealed partial class LocalTransferServer
             _layout = layout;
             SetTheme(theme);
             var mobilePage = ReadMobilePage();
+            var icon = ReadIcon();
             var port = FindAvailablePort();
             var scheme = tls is null ? "http" : "https";
             var urls = tls is null ? addresses.Select(address => $"http://{address}:{port}/").ToArray()
@@ -117,6 +119,21 @@ public sealed partial class LocalTransferServer
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
                         return;
                     }
+                    // Native background transfers use the standard Authorization header.
+                    // Keep tokens out of URLs and reject ambiguous credentials.
+                    if (context.Request.Headers.TryGetValue("Authorization", out var authorization))
+                    {
+                        string bearer = authorization.ToString();
+                        if (context.Request.Headers.ContainsKey(SessionHeader) || bearer.Length != 71 ||
+                            !bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
+                            !bearer[7..].All(char.IsAsciiHexDigit))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            return;
+                        }
+                        context.Request.Headers[SessionHeader] = bearer[7..];
+                    }
+
                     // Reserve the entire write request, including authentication and form parsing.
                     // Polling never holds an auto-stop reservation or extends the idle timer.
                     var write = HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method);
@@ -142,6 +159,7 @@ public sealed partial class LocalTransferServer
                 IResult Page() => Results.Content(mobilePage, "text/html; charset=utf-8");
                 app.MapGet("/", Page);
                 app.MapGet("/index.html", Page);
+                app.MapGet("/icon.png", () => Results.Bytes(icon, "image/png"));
                 app.MapPost("/api/connect", (Func<HttpContext, Task<IResult>>)(context => ConnectAsync(context, pairingCode)));
                 app.MapGet("/api/status", (HttpContext context) => GetSession(context) is { } session
                     ? Results.Ok(new { computer = Environment.MachineName, theme = _theme, autoStop = AutoStop, device = session.Name })
@@ -375,7 +393,10 @@ public sealed partial class LocalTransferServer
         var session = GetSession(context);
         if (session is null) return Error(StatusCodes.Status401Unauthorized, SessionExpired);
         var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = chunk ? ChunkSize : MaxRequestBytes;
+        bool native = !chunk && context.Request.Headers["X-Native-Upload"] == "1" &&
+            context.Request.Headers.ContainsKey("Authorization");
+        long fileLimit = native ? MaxResumeBytes : MaxFileBytes;
+        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = chunk ? ChunkSize : fileLimit + MultipartOverhead;
         var id = context.Request.Headers[TransferHeader].ToString();
         if (session.CheckTransfer(id, folder, reserve: true, chunk) is { } response) return response;
         var revoked = session.Revoked;
@@ -400,7 +421,7 @@ public sealed partial class LocalTransferServer
         try
         {
             if (chunk) return await ReceiveChunkAsync(context, folder, session, id, cancellation.Token);
-            return await ReceiveFileAsync(context, folder, session, id, cancellation.Token);
+            return await ReceiveFileAsync(context, folder, session, id, fileLimit, cancellation.Token);
         }
         catch (Exception ex) when (cancellation.IsCancellationRequested && (ex is OperationCanceledException or IOException))
         {
@@ -411,7 +432,7 @@ public sealed partial class LocalTransferServer
         }
         catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
-            return Failed(StatusCodes.Status413PayloadTooLarge, chunk ? "單一區塊不可超過 4 MB。" : FileTooLarge);
+            return Failed(StatusCodes.Status413PayloadTooLarge, chunk ? "單一區塊不可超過 4 MiB。" : native ? NativeFileTooLarge : FileTooLarge);
         }
         catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException or FormatException)
         {
@@ -441,7 +462,7 @@ public sealed partial class LocalTransferServer
         }
     }
 
-    private async Task<IResult> ReceiveFileAsync(HttpContext context, string folder, Session session, string id, CancellationToken cancellation)
+    private async Task<IResult> ReceiveFileAsync(HttpContext context, string folder, Session session, string id, long fileLimit, CancellationToken cancellation)
     {
         var request = context.Request;
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var type) ||
@@ -459,8 +480,11 @@ public sealed partial class LocalTransferServer
                 return Failed(400, InvalidUpload);
             expected = size;
         }
-        if (expected > MaxFileBytes || request.ContentLength > MaxRequestBytes)
-            return Failed(StatusCodes.Status413PayloadTooLarge, FileTooLarge);
+        var oversize = fileLimit == MaxFileBytes ? FileTooLarge : NativeFileTooLarge;
+        if (fileLimit > MaxFileBytes && (expected == null || id.Length != 32))
+            return Failed(400, InvalidUpload);
+        if (expected > fileLimit || request.ContentLength > fileLimit + MultipartOverhead)
+            return Failed(StatusCodes.Status413PayloadTooLarge, oversize);
 
         // The first body read can be interrupted by Pause before we even see the multipart name.
         if (request.Headers.ContainsKey("X-Batch-Count")) StartBatchFile(session);
@@ -487,7 +511,7 @@ public sealed partial class LocalTransferServer
                 while ((count = await section.Body.ReadAsync(buffer.AsMemory(), cancellation)) != 0)
                 {
                     received += count;
-                    if (received > MaxFileBytes) return Failed(StatusCodes.Status413PayloadTooLarge, FileTooLarge);
+                    if (received > fileLimit) return Failed(StatusCodes.Status413PayloadTooLarge, oversize);
                     if (received > expected) return Failed(400, InvalidUpload);
                     await output.WriteAsync(buffer.AsMemory(0, count), cancellation);
                     if (Environment.TickCount64 >= nextUpdate)
@@ -604,6 +628,15 @@ public sealed partial class LocalTransferServer
                 // The destination may have been created by another upload at the same time.
             }
         }
+    }
+
+    private static byte[] ReadIcon()
+    {
+        using var stream = typeof(LocalTransferServer).Assembly.GetManifestResourceStream("IPhoneBridge.Windows.wwwroot.icon.png")
+            ?? throw new InvalidOperationException("找不到內嵌的應用程式圖示。");
+        using var data = new MemoryStream();
+        stream.CopyTo(data);
+        return data.ToArray();
     }
 
     private static string ReadMobilePage()

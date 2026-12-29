@@ -32,6 +32,7 @@ public sealed partial class Form1
         {
             if (!Running) return;
             _downloadProgress = progress;
+            if (progress.Saved) QueueNotification(0, 1);
             _outgoingRate.Record(progress);
             UpdateProgress();
         });
@@ -109,6 +110,12 @@ public sealed partial class Form1
             return false;
         }
         _options = dialog.Options;
+        if (!_options.Notifications)
+        {
+            _completionTimer.Stop();
+            _receivedFiles = _sentDownloads = 0;
+            HideTrayIcon();
+        }
         _server.AutoStop = _options.Stop;
         if (!Running)
         {

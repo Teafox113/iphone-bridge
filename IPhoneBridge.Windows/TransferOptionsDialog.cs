@@ -5,7 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 namespace IPhoneBridge.Windows;
 
 internal sealed record TransferOptions(FolderLayout Layout = FolderLayout.Flat, string Stop = "manual",
-    string Security = "http", string Host = "", string CertFile = "", string Thumbprint = "")
+    string Security = "http", string Host = "", string CertFile = "", string Thumbprint = "", bool Notifications = true)
 {
     internal string FolderDescription => Layout switch
     {
@@ -37,6 +37,7 @@ internal sealed class TransferOptionsDialog : Form
     private readonly TextBox _host, _file, _password;
     private readonly Label _example, _guidance, _sourceTitle, _passTitle, _hostTitle;
     private readonly BridgeButton _browse;
+    private readonly CheckBox _notifications;
     private readonly IPAddress? _address;
     private readonly TransferOptions _initial;
     private readonly bool _running;
@@ -62,7 +63,7 @@ internal sealed class TransferOptionsDialog : Form
         MinimumSize = new Size(430, 360);
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
-        var bar = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = theme.Panel };
+        var bar = new Panel { Dock = DockStyle.Bottom, Height = 99, BackColor = theme.Panel };
         _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         Controls.Add(_body);
         Controls.Add(bar);
@@ -159,10 +160,16 @@ internal sealed class TransferOptionsDialog : Form
         _layout.Enabled = _mode.Enabled = _host.Enabled = _store.Enabled = _browse.Enabled = _password.Enabled = !running;
         _mode.SelectedIndexChanged += (_, _) => UpdateSecurity();
         UpdateSecurity();
-        var cancel = ButtonAt(bar, "取消", 22, 13, 103);
+        _notifications = new CheckBox
+        {
+            Checked = options.Notifications, ForeColor = theme.Ink, BackColor = theme.Panel,
+            Text = "傳輸完成時顯示 Windows 通知", Bounds = new Rectangle(23, 6, 394, 34)
+        };
+        bar.Controls.Add(_notifications);
+        var cancel = ButtonAt(bar, "取消", 22, 46, 103);
         cancel.DialogResult = DialogResult.Cancel;
         CancelButton = cancel;
-        var save = ButtonAt(bar, "儲存設定", 262, 13, 155, true);
+        var save = ButtonAt(bar, "儲存設定", 262, 46, 155, true);
         save.Click += (_, _) => SaveOptions();
         AcceptButton = save;
         Shown += (_, _) =>
@@ -243,6 +250,7 @@ internal sealed class TransferOptionsDialog : Form
                 return;
             }
         }
+        Options = Options with { Notifications = _notifications.Checked };
         _password.Clear();
         DialogResult = DialogResult.OK;
     }

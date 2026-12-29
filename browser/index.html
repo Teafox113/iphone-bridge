@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="clean">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="format-detection" content="telephone=no,email=no,address=no,date=no,url=no">
+  <meta name="theme-color" content="#f1f5fb">
+  <link rel="icon" href="icon.png">
+  <title>iPhone Bridge · 網頁版</title>
+  <style>
+    :root { --page:#f1f5fb; --panel:white; --ink:#142749; --muted:#526682; --line:#dbe4f1; --accent:#285dea;
+      --tint:#edf3ff; --reverse:white; --good:#0b7157; --positive:#def6ec; --error:#a12d35; --glint:#ffad41;
+      --radius:24px; --corner:14px; --shadow:0 10px 35px #1732580b;
+      background:var(--page); color:var(--ink); font:100%/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+      color-scheme:light; -webkit-text-size-adjust:100%; }
+    :root[data-theme=studio] { --page:#0e141b; --panel:#161f29; --ink:#f2f6fa; --muted:#a5b6c7; --line:#30404f;
+      --accent:#5ee1c2; --tint:#17362f; --reverse:#0d2822; --good:#69ebc9; --positive:#183d35; --error:#ffaaa2;
+      --glint:#f8d77c; --radius:18px; --corner:11px; --shadow:0 10px 34px #0002; color-scheme:dark; }
+    :root[data-theme=warm] { --page:#f5f2eb; --panel:#fffdf7; --ink:#253b31; --muted:#626e60; --line:#e0e1d2;
+      --accent:#426c4d; --tint:#e8efdf; --reverse:white; --good:#386042; --positive:#e4f0da; --error:#a23729;
+      --glint:#de9545; --radius:28px; --corner:18px; }
+    :root[data-theme=gba] { --page:#abbc94; --panel:#c2d1a9; --ink:#1b3026; --muted:#394e35; --line:#41583c;
+      --accent:#2e4933; --tint:#afc698; --reverse:#e5f1c4; --good:#e5f1c4; --positive:#355434; --error:#702813;
+      --glint:#648252; --radius:2px; --corner:1px; --shadow:4px 4px 0 var(--ink); font-family:Consolas,monospace; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none!important; }
+    body { margin:0 auto; width:min(100%,564px); padding:26px 18px calc(30px + env(safe-area-inset-bottom)); }
+    h1,h2,p,ul,ol { margin:0; }
+    h1 { font-size:1.42rem; letter-spacing:-.035em; line-height:1.35; }
+    h2 { font-size:1.04rem; }
+    p,li,button,a,summary,label { overflow-wrap:anywhere; }
+    a,button,input,textarea { font:inherit; color:inherit; }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    button,a.action { display:inline-flex; justify-content:center; align-items:center; gap:7px; cursor:pointer; touch-action:manipulation;
+      padding:11px 14px; min-height:46px; font-weight:650; border-radius:var(--corner); background:var(--tint);
+      color:var(--accent); border:0; text-decoration:none; transition:filter .15s, transform .15s; }
+    button.primary { color:var(--reverse); background:var(--accent); }
+    button.link { padding:6px 8px; font-size:.9rem; background:transparent; }
+    button:disabled { opacity:.55; cursor:default; }
+    button:enabled:hover,a.action:hover { filter:brightness(.95); }
+    button:enabled:active { transform:scale(.98); }
+    .wide { width:100%; }
+    .row,.split,.tools,.brand,.state { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .row { justify-content:space-between; }
+    .split>* { flex:1 1 130px; }
+    .brand { font-size:1.24rem; font-weight:750; letter-spacing:-.045em; }
+    .brand img { width:42px; height:42px; }
+    .state { font-size:.8rem; font-weight:650; color:var(--muted); background:var(--panel); border-radius:var(--radius); padding:6px 12px; }
+    .state::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
+    .state.online { background:var(--positive); color:var(--good); }
+    .small,.detail,.foot,details { color:var(--muted); }
+    .small,.foot { font-size:.82rem; }
+    .detail { font-size:.93rem; line-height:1.65; }
+    .themes { margin:16px 2px; gap:6px; font-size:.85rem; }
+    .themes .tools { gap:3px; }
+    .themes button { padding:5px; background:none; min-height:44px; }
+    .themes span { display:grid; place-items:center; width:34px; height:34px; border:1px solid #a2afc455; border-radius:9px;
+      font:700 .82rem Consolas,monospace; color:#285dea; background:white; }
+    [data-skin=studio] span { color:#70efd3; background:#15202a; }
+    [data-skin=warm] span { color:#41654b; background:#fffbef; }
+    [data-skin=gba] span { color:#1b3026; background:#b3c89a; border-radius:2px; }
+    .themes button[aria-pressed=true] span { box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--accent); }
+    .card { margin:0 0 15px; padding:clamp(17px,5vw,25px); background:var(--panel); border:1px solid var(--line);
+      border-radius:var(--radius); box-shadow:var(--shadow); }
+    .stack>*+* { margin-top:14px; }
+    svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; flex:none; }
+    .hero { display:block; width:100%; height:auto; max-height:172px; color:var(--accent); background:var(--tint);
+      border-radius:var(--corner); margin-bottom:20px; stroke-width:2.8; }
+    .beam { stroke-dasharray:1 12; stroke-width:5; animation:flow 2.3s infinite linear; }
+    @keyframes flow { to { stroke-dashoffset:-39 } }
+    .back { animation-direction:reverse; }
+    #qr { display:block; width:min(100%,336px); height:auto; margin:auto; image-rendering:pixelated; background:white; }
+    .codebox { border-radius:var(--corner); background:white; padding:10px; margin-top:16px; }
+    textarea { display:block; width:100%; resize:vertical; padding:12px; color:var(--ink); border:1px solid var(--line);
+      border-radius:var(--corner); background:var(--page); font-size:1rem; }
+    #local-code { font: .8rem/1.45 monospace; }
+    #pin { padding:18px 8px; display:block; border-radius:var(--corner); background:var(--tint); color:var(--accent);
+      font:700 1.7rem/1.4 Consolas,monospace; letter-spacing:.12em; text-align:center; }
+    .hint { color:var(--accent); font-size:.79rem; font-weight:700; }
+    #notice:not(:empty) { padding:12px; background:var(--panel); color:var(--ink); box-shadow:var(--shadow);
+      border:1px solid var(--line); border-radius:var(--corner); margin-bottom:14px; font-size:.92rem; }
+    #notice.error:not(:empty) { color:var(--error); }
+    #pick { flex-direction:column; border:1px dashed var(--accent); padding:22px 10px; }
+    #pick svg { width:32px; height:32px; }
+    #pick.over { background:var(--accent); color:var(--reverse); }
+    #thread,#records { list-style:none; padding:0; overflow:auto; max-height:320px; }
+    #thread>li,#records>li { padding:13px; margin-bottom:8px; border-radius:var(--corner); background:var(--page); }
+    #thread li.mine { margin-left:10%; background:var(--tint); }
+    #thread li:not(.mine) { margin-right:10%; }
+    #thread p { white-space:pre-wrap; user-select:text; }
+    #thread button { min-height:34px; }
+    .transfer { border:1px solid var(--line); padding:14px; border-radius:var(--corner); }
+    .transfer p { margin-top:6px; }
+    progress { width:100%; height:12px; accent-color:var(--accent); }
+    .foot { text-align:center; margin:20px 0; }
+    details { font-size:.88rem; }
+    summary { font-weight:650; cursor:pointer; color:var(--ink); padding:8px 0; }
+    ol { padding-left:1.35rem; }
+    li+li { margin-top:6px; }
+    @media(max-width:383px) { body { padding-inline:12px; } .brand { font-size:1.04rem; gap:6px; } .brand img { width:34px; height:34px; }
+      .state { padding:5px 9px; gap:6px; } .themes { font-size:.77rem; } .themes button { padding:4px; } .themes span { width:31px; height:31px; } }
+    @media(prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="brand"><img src="icon.png" alt="">iPhone Bridge</div>
+      <div class="state" id="state" role="status">網頁版</div>
+    </div>
+    <div class="row themes">
+      <div>介面　<b id="skin-name" class="small">清爽原生</b></div>
+      <div class="tools" role="group" aria-label="介面風格">
+        <button data-skin="clean" aria-pressed="true" aria-label="01 清爽原生" title="清爽原生"><span>01</span></button>
+        <button data-skin="studio" aria-pressed="false" aria-label="02 深色工作台" title="深色工作台"><span>02</span></button>
+        <button data-skin="warm" aria-pressed="false" aria-label="03 暖白效率" title="暖白效率"><span>03</span></button>
+        <button data-skin="gba" aria-pressed="false" aria-label="04 GBA 像素" title="GBA 像素"><span>04</span></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <p id="notice" role="status"></p>
+    <section class="card stack" id="home">
+      <svg class="hero" viewBox="0 0 380 170" aria-hidden="true">
+        <g fill="var(--panel)"><rect x="48" y="24" width="70" height="122" rx="13"/><rect x="218" y="40" width="124" height="83" rx="9"/></g>
+        <path d="M75 33h16m-19 103h22m172-13-4 14h36l-4-14m-41 14h54m-89-30h124"/>
+        <path class="beam" d="M136 69h58"/><path class="beam back" d="M141 100h58"/>
+        <path d="m190 60 10 9-10 9m-45 13-10 9 10 9"/>
+        <g stroke="none"><circle fill="var(--glint)" cx="95" cy="76" r="6"/><path fill="var(--accent)" d="m61 104 15-25 13 15 7-6 10 16Z"/>
+        <path fill="var(--glint)" d="m254 63h20l6 7h26v27h-52Z"/><path fill="var(--accent)" d="m254 97 5-22h51l-5 22Z"/></g>
+      </svg>
+      <h1>同一個 Wi-Fi，兩台裝置直連</h1>
+      <p class="detail">兩邊都開啟網頁版。一台建立連線，另一台掃描邀請，再把回覆碼交回來，就能互傳檔案與文字。</p>
+      <button id="create" class="wide primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>建立連線</button>
+      <div class="split">
+        <button id="scan-invite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 12h18"/></svg>掃描邀請</button>
+        <button id="paste-invite">貼上配對碼</button>
+      </div>
+      <p class="small" id="local-hint">免安裝、免帳號。傳輸期間請保持兩邊的網頁開啟。</p>
+    </section>
+    <section class="card stack" id="pair" hidden>
+      <p class="hint" id="step"></p>
+      <h1 id="pair-title"></h1>
+      <p class="detail" id="instructions"></p>
+      <div id="generated" hidden>
+        <div class="codebox" id="codebox"><canvas id="qr" aria-label="本次配對 QR Code"></canvas></div>
+        <div class="row"><button class="link" id="copy-code">複製配對碼</button><button id="show-code" class="link" aria-expanded="false">顯示文字碼</button></div>
+        <textarea aria-label="本機配對碼" id="local-code" readonly rows="3" hidden></textarea>
+      </div>
+      <div class="split" id="reply" hidden><button class="primary" id="scan-reply">掃描回覆碼</button><button id="paste-reply">貼上回覆碼</button></div>
+      <div class="stack" id="entry" hidden>
+        <textarea id="code-input" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="4096" aria-label="另一台裝置的配對碼" placeholder="在這裡貼上對方的配對碼"></textarea>
+        <button class="primary wide" id="apply-code">加入連線</button>
+      </div>
+      <div class="stack" id="confirmation" hidden>
+        <b id="pin"></b>
+        <p class="small">兩邊顯示的核對碼必須完全一致。請親自比對，若不一致或不認識對方，請立即取消。</p>
+        <button class="primary wide" id="confirm-peer">核對碼一致</button>
+      </div>
+      <button class="link wide" id="cancel">取消配對</button>
+    </section>
+    <div id="connected" hidden>
+      <section class="card stack">
+        <div class="row"><h1>已連線</h1><button id="disconnect" class="link">中斷連線</button></div>
+        <p class="small" id="limit"></p>
+        <div class="stack transfer" id="receiving" hidden>
+          <h2 id="rx-title">對方想傳送檔案</h2>
+          <p id="rx-file"></p>
+          <progress id="rx-progress" value="0" max="1" aria-label="接收進度"></progress>
+          <p class="small" id="rx-status"></p>
+          <div class="split">
+            <button id="accept" class="primary">接收</button>
+            <button id="save-as">另存新檔</button>
+            <button id="reject" class="link">拒絕</button>
+          </div>
+        </div>
+        <input type="file" hidden multiple id="files">
+        <button id="pick" class="wide"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 21V6a2 2 0 0 1 2-2h7l3 3h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M14 20v-9m-4 4 4-4 4 4"/></svg>選擇檔案傳送<span class="small">也可將檔案拖曳到這裡</span></button>
+        <div class="transfer" id="sending" hidden>
+          <h2 id="tx-title"></h2><p id="tx-file"></p>
+          <progress id="tx-progress" value="0" max="1" aria-label="傳送進度"></progress>
+          <p class="small" id="tx-status"></p>
+          <button id="stop-send" class="link">取消傳送</button>
+        </div>
+      </section>
+      <section class="card stack">
+        <h2>文字與網址</h2>
+        <ul id="thread" aria-label="本次對話" hidden></ul>
+        <form id="compose" class="stack">
+          <textarea id="draft" rows="2" maxlength="2000" placeholder="輸入文字或網址" aria-label="傳送文字或網址"></textarea>
+          <div class="row"><span class="small">對話於中斷連線後清除</span><button class="primary" id="send-text" disabled>傳送文字</button></div>
+        </form>
+      </section>
+    </div>
+    <section class="card stack" id="history" hidden>
+      <div class="row"><h2>傳輸紀錄</h2><button class="link" id="clear-history">清除紀錄</button></div>
+      <p class="small" id="storage-hint">暫存的檔案請點「下載」儲存。重新整理或關閉頁面就會清除。</p>
+      <ul id="records"></ul>
+    </section>
+    <details class="card stack">
+      <summary>如何配對？連不上怎麼辦？</summary>
+      <ol>
+        <li>兩台裝置連上同一個可信任的私人區域網路。電腦也可以用網路線接同一台路由器。</li>
+        <li>電腦點「建立連線」，手機開啟相同網頁後點「掃描邀請」。手機產生回覆碼後，電腦點「掃描回覆碼」。沒有鏡頭也可以傳送並貼上兩邊的文字碼。</li>
+        <li>若有本機網路權限提示，請確認頁面來源後允許。掃描功能需鏡頭權限，也可選擇 QR 圖片。請勿公開任何配對碼。</li>
+        <li>若無法連線，請關閉訪客網路、檢查裝置隔離，並使用最新版 Chrome、Edge 或 Safari。部分瀏覽器會隱藏區網位址，建議改用 Windows 版。</li>
+      </ol>
+      <p>網頁版只與另一個網頁版直連，請勿輸入 Windows 應用程式的 8 位數連線碼。直連中斷時，請重新配對及傳送。</p>
+    </details>
+  </main>
+  <footer class="foot">iPhone Bridge　·　網頁版　·　BY floofyfox</footer>
+  <script src="vendor/qr.min.js"></script>
+  <script src="qr.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const show = (id, value = true) => { $(id).hidden = !value; };
+    const set = (id, value) => { $(id).textContent = value; };
+    const bind = (id, fn) => $(id).addEventListener('click', fn);
+    function notice(text = '', error = false) {
+      set('notice', text);
+      $('notice').classList.toggle('error', error);
+      if (error) $('notice').scrollIntoView({block:'nearest'});
+    }
+    function state(label, ready = false) {
+      set('state', label);
+      $('state').classList.toggle('online', ready);
+    }
+    const themes = [...document.querySelectorAll('[data-skin]')];
+    function applySkin(skin) {
+      if (!themes.some(el => el.dataset.skin === skin)) return;
+      document.documentElement.dataset.theme = skin;
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
+      themes.forEach(el => {
+        const current = el.dataset.skin === skin;
+        el.setAttribute('aria-pressed', current);
+        if (current) set('skin-name', el.title);
+      });
+      try { localStorage.setItem('bridge.web.skin', skin); } catch {}
+    }
+    themes.forEach(el => el.onclick = () => applySkin(el.dataset.skin));
+    try { applySkin(localStorage.getItem('bridge.web.skin')); } catch {}
+
+    async function copy(text, element) {
+      try {
+        await navigator.clipboard.writeText(text);
+        notice('已複製。');
+      } catch {
+        if (element === $('local-code')) displayCode(true);
+        if (element.select) element.select();
+        else {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        let done = false;
+        try { done = document.execCommand('copy'); } catch {}
+        notice(done ? '已複製。' : '請長按已選取的文字或按 Ctrl + C 複製。');
+      }
+    }
+
+    // Exchange only the fields needed by one ordered SCTP channel. Neither arbitrary
+    // session descriptions nor STUN/TURN server URLs are accepted from a QR code.
+    const invalid = '配對碼格式有誤，請確認兩邊使用相同版本的網頁。';
+    const noLAN = '找不到可用的區網位址。請檢查 Wi-Fi、區網權限和瀏覽器的 WebRTC 設定。';
+    const now = () => Math.floor(Date.now() / 1000);
+    const lifetime = 300;
+    const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
+    function privateHost(host) {
+      if (typeof host !== 'string' || host.length > 70) return false;
+      if (/^[a-z0-9][a-z0-9-]{0,62}\.local$/i.test(host)) return true;
+      if (/^(?:f[cd][\da-f]{2}|fe[89ab][\da-f]):[\da-f:]+$/i.test(host)) {
+        try { return new URL('https://[' + host + ']/').hostname.startsWith('['); } catch { return false; }
+      }
+      const parts = host.split('.');
+      if (parts.length !== 4 || !parts.every(x => /^(?:0|[1-9]\d{0,2})$/.test(x) && +x <= 255)) return false;
+      const [a,b] = parts.map(Number);
+      return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+    }
+    function assert(condition, message = invalid) {
+      if (!condition) throw new Error(message);
+    }
+    function pack(description, id, expires) {
+      const sdp = description.sdp;
+      const field = key => sdp.match(new RegExp('^a=' + key + ':([^\\r\\n]+)', 'm'))?.[1];
+      const fp = (field('fingerprint') || '').replace(/^sha-256\s+/i, '').replaceAll(':','');
+      const candidates = [];
+      for (const line of sdp.split(/\r?\n/)) {
+        const match = /^a=candidate:([^ ]+) 1 udp (\d+) ([^ ]+) (\d+) typ host(?: |$)/i.exec(line);
+        if (!match || !privateHost(match[3])) continue;
+        const [,foundation,priority,host,port] = match;
+        if (!candidates.some(c => c[2] === host && c[3] === +port)) candidates.push([foundation,+priority,host,+port]);
+      }
+      assert(candidates.length, noLAN);
+      const data = [description.type === 'offer' ? 'o' : 'a', id, expires, field('mid'), field('ice-ufrag'),
+        field('ice-pwd'), fp, field('setup'), +field('sctp-port'), +(field('max-message-size') || 65536),
+        candidates.sort((a,b) => b[1] - a[1]).slice(0, 12)];
+      const code = 'IB1.' + btoa(JSON.stringify(data)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
+      unpack(code, data[0]);
+      return code;
+    }
+    function unpack(input, expected, current) {
+      const raw = String(input).trim();
+      const code = raw.includes('#ib=') ? raw.slice(raw.indexOf('#ib=') + 4) : raw;
+      assert(/^IB1\.[\w-]{30,2800}$/.test(code));
+      let fields;
+      try { fields = JSON.parse(atob(code.slice(4).replaceAll('-','+').replaceAll('_','/'))); } catch { throw new Error(invalid); }
+      assert(Array.isArray(fields) && fields.length === 11);
+      const [kind,id,expires,mid,user,password,fp,setup,port,limit,candidates] = fields;
+      assert(kind === expected, expected === 'o' ? '這是回覆碼，請改用對方的邀請碼。' : '請掃描另一台裝置的回覆碼。');
+      const integer = (x,low,high) => Number.isSafeInteger(x) && x >= low && x <= high;
+      const token = (x,pattern) => typeof x === 'string' && pattern.test(x);
+      assert(integer(id, 0, 0xffffffff) && integer(expires,now()-5,now()+lifetime+60), '配對碼逾時或兩邊時間不同，請重新建立連線。');
+      if (current) assert(id === current.id && expires === current.expires, '這是另一個連線的回覆，請重新掃描。');
+      assert(token(mid,/^[\w-]{1,20}$/) && token(user,/^[\w+\/-]{4,256}$/) && token(password,/^[\w+\/-]{22,256}$/));
+      assert(token(fp,/^[A-Fa-f0-9]{64}$/) && (kind === 'o' ? setup === 'actpass' : setup === 'active' || setup === 'passive'));
+      assert(integer(port,1,65535) && (limit === 0 || integer(limit,16384,0xffffffff)));
+      assert(Array.isArray(candidates) && candidates.length > 0 && candidates.length <= 12);
+      const lines = ['v=0','o=- ' + id + ' 2 IN IP4 0.0.0.0','s=-','t=0 0','a=group:BUNDLE ' + mid,
+        'm=application 9 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0','a=mid:' + mid,
+        'a=ice-ufrag:' + user,'a=ice-pwd:' + password,'a=fingerprint:sha-256 ' + fp.match(/../g).join(':'),
+        'a=setup:' + setup,'a=sctp-port:' + port,'a=max-message-size:' + limit];
+      for (const candidate of candidates) {
+        assert(Array.isArray(candidate) && candidate.length === 4);
+        const [foundation,priority,address,udp] = candidate;
+        assert(token(foundation,/^[\w+\/-]{1,32}$/) && integer(priority,1,0xffffffff) && privateHost(address) && integer(udp,1,65535));
+        lines.push('a=candidate:' + foundation + ' 1 udp ' + priority + ' ' + address + ' ' + udp + ' typ host');
+      }
+      lines.push('a=end-of-candidates','');
+      return {id,expires,type:kind === 'o' ? 'offer' : 'answer',sdp:lines.join('\r\n')};
+    }
+
+    let live = null;
+    const labels = ['home','pair','connected'];
+    function view(name) {
+      labels.forEach(label => show(label,label === name));
+    }
+    function step(title, detail, phase) {
+      view('pair');
+      notice();
+      set('pair-title',title);
+      set('instructions',detail);
+      set('step',phase);
+      for (const id of ['confirmation','entry','reply','generated']) show(id,false);
+      $('code-input').value = '';
+    }
+    function displayCode(visible) {
+      show('local-code',visible);
+      set('show-code',visible ? '收合文字碼' : '顯示文字碼');
+      $('show-code').setAttribute('aria-expanded',visible);
+    }
+    function clearCodes() {
+      $('qr').width = 1;
+      $('local-code').value = $('code-input').value = '';
+      set('pin','');
+    }
+    const linkMode = ['http:','https:'].includes(location.protocol) &&
+      !/^(localhost|127\..*|\[::1\])$/i.test(location.hostname);
+    if (!linkMode) set('local-hint','離線使用時，兩台裝置都要先開啟網頁版，再用頁內的掃描或貼上功能。');
+    function present(code, reply) {
+      const qrText = !reply && linkMode ? location.origin + location.pathname + '#ib=' + code : code;
+      step(reply ? '讓對方掃描這個回覆碼' : '讓另一台裝置掃描邀請碼',
+        reply ? '請在建立連線的裝置點「掃描回覆碼」，兩邊都要留在這個頁面。' :
+          linkMode ? '另一台可用相機掃碼開啟此頁。點「加入連線」後，請在這裡掃描對方的回覆碼。' :
+          '請對方開啟網頁版並點「掃描邀請」。取得回覆碼後，再用這台裝置掃描。',
+        reply ? '02　交換回覆' : '01　發出邀請');
+      $('local-code').value = code;
+      show('generated');
+      show('reply',!reply);
+      displayCode(false);
+      show('codebox');
+      try { window.BridgeQR.draw($('qr'),qrText); }
+      catch {
+        show('codebox',false);
+        displayCode(true);
+        set('instructions','無法產生 QR，請複製文字碼並交給另一台裝置貼上。');
+      }
+      state('配對中');
+    }
+    function reset(reason, error = false) {
+      const previous = live;
+      live = null;
+      if (previous) {
+        clearTimeout(previous.timer);
+        clearTimeout(previous.retry);
+        previous.dc?.close();
+        previous.pc.close();
+        cancelJobs(previous);
+      }
+      clearCodes();
+      $('thread').replaceChildren();
+      show('thread',false);
+      $('draft').value = '';
+      $('send-text').disabled = true;
+      show('sending',false);
+      show('receiving',false);
+      show('pick');
+      view('home');
+      state('網頁版');
+      notice(reason,error);
+    }
+    function failure(s) {
+      if (live === s) reset('沒有連上對方。請確認兩邊在同一個私人 Wi-Fi，允許區網連線，再重新配對。',true);
+    }
+    async function gather(s, description) {
+      await s.pc.setLocalDescription(description);
+      if (s.pc.iceGatheringState !== 'complete') {
+        await new Promise(resolve => {
+          const finish = () => {
+            clearTimeout(timer);
+            s.pc.removeEventListener('icegatheringstatechange', check);
+            resolve();
+          };
+          const check = () => { if (s.pc.iceGatheringState === 'complete' || live !== s) finish(); };
+          const timer = setTimeout(finish,8000);
+          s.pc.addEventListener('icegatheringstatechange',check);
+          check();
+        });
+      }
+      if (live !== s) return;
+      present(pack(s.pc.localDescription,s.id,s.expires),!s.host);
+    }
+    async function start(offer) {
+      if (live) return;
+      let s;
+      try {
+        step('正在準備連線','請保持兩個視窗開啟。邀請碼在 5 分鐘內有效。','區網直連');
+        state('正在準備');
+        const pc = new RTCPeerConnection({iceServers:[]});
+        s = live = {pc,host:!offer,id:offer?.id ?? random(),expires:offer?.expires ?? now()+lifetime,queue:[],pipeline:Promise.resolve()};
+        s.timer = setTimeout(() => { if (live === s) reset('配對已逾時，請重新建立連線。',true); },Math.max(1,s.expires-now())*1000);
+        pc.onconnectionstatechange = () => {
+          if (live !== s) return;
+          clearTimeout(s.retry);
+          if (pc.connectionState === 'failed' || pc.connectionState === 'closed') failure(s);
+          if (pc.connectionState === 'disconnected') {
+            state('重新連線中');
+            s.retry = setTimeout(() => failure(s),15000);
+          } else if (pc.connectionState === 'connected' && s.ready) state('已連線',true);
+        };
+        if (!offer) {
+          attach(s,pc.createDataChannel('bridge-v1',{ordered:true}));
+          await gather(s,await pc.createOffer());
+        } else {
+          pc.ondatachannel = event => attach(s,event.channel);
+          await pc.setRemoteDescription(offer);
+          await gather(s,await pc.createAnswer());
+        }
+      } catch (error) {
+        if (!s || live === s) reset(error.message === noLAN ? noLAN : '無法建立直連。請確認瀏覽器支援 WebRTC 且允許區域網路。',true);
+      }
+    }
+    async function applyCode() {
+      const s = live;
+      let description;
+      try { description = unpack($('code-input').value, s ? 'a' : 'o',s); }
+      catch (error) { notice(error.message,true); return; }
+      if (!s) { await start(description); return; }
+      step('正在連接另一台裝置','請讓兩邊網頁保持開啟，稍後核對兩邊顯示的數字及字母。','02　已取得回覆');
+      try { await s.pc.setRemoteDescription(description); }
+      catch { failure(s); }
+    }
+    function inputCode(reply, code = '') {
+      if (!reply) step('加入連線','只接受你信任的裝置產生的邀請碼，對方會收到建立直連所需的網路資訊。','01　收到邀請');
+      show('entry');
+      set('apply-code',reply ? '套用回覆碼' : '加入連線');
+      $('code-input').value = code;
+      if (!code) $('code-input').focus();
+      else $('entry').scrollIntoView({block:'nearest'});
+    }
+    async function scan(reply) {
+      const session = live;
+      try {
+        const code = await window.BridgeQR.scan();
+        if (code && live === session && !session?.ready) {
+          inputCode(reply,code);
+          if (reply) await applyCode();
+        }
+      } catch { notice('無法使用掃描，請貼上文字配對碼。',true); }
+    }
+    bind('create', () => start(null));
+    bind('scan-invite', () => scan(false));
+    bind('paste-invite', () => inputCode(false));
+    bind('scan-reply', () => scan(true));
+    bind('paste-reply', () => inputCode(true));
+    bind('apply-code',applyCode);
+    bind('copy-code', () => copy($('local-code').value,$('local-code')));
+    bind('show-code', () => displayCode($('local-code').hidden));
+    bind('cancel', () => reset('已取消配對。'));
+    bind('disconnect', () => {
+      if ((live?.tx || live?.rx) && !confirm('目前還有檔案未傳完，確定中斷連線？')) return;
+      reset('已中斷連線。');
+    });
+
+
+    function attach(s, channel) {
+      if (live !== s || s.dc || channel.label !== 'bridge-v1' || !channel.ordered) { channel.close(); return; }
+      s.dc = channel;
+      channel.binaryType = 'arraybuffer';
+      channel.bufferedAmountLowThreshold = 256 * 1024;
+      channel.onbufferedamountlow = () => { if (s.tx) pump(s,s.tx); };
+      channel.onclose = () => { if (live === s) reset('對方已中斷連線，請重新配對。'); };
+      channel.onerror = () => failure(s);
+      channel.onmessage = event => {
+        if (live !== s) return;
+        // Limit unprocessed data as well as the sender window for slow storage.
+        const data = event.data;
+        if (typeof data === 'string' ? data.length > 14000 : !(data instanceof ArrayBuffer) || data.byteLength > 16384) return failure(s);
+        if (++s.queued > 192) return failure(s);
+        s.pipeline = s.pipeline.then(async () => {
+          try { if (live === s) await receive(s,data); }
+          finally { --s.queued; }
+        }).catch(() => failure(s));
+      };
+      s.queued = 0;
+      channel.onopen = () => {
+        if (live !== s || s.open) return;
+        try {
+          s.open = true;
+          const pc = s.pc;
+          // Read the two fingerprints from the negotiated descriptions in role order.
+          const fingerprint = description => description.sdp.match(/^a=fingerprint:sha-256 ([0-9a-f:]+)/im)[1].replaceAll(':','').toUpperCase().slice(0,6);
+          const local = fingerprint(pc.localDescription);
+          const remote = fingerprint(pc.remoteDescription);
+          clearCodes();
+          step('核對兩台裝置','確認這是你要連線的裝置，再開始傳輸。','03　最後確認');
+          set('pin',s.host ? local + ' ' + remote : remote + ' ' + local);
+          set('confirm-peer','核對碼一致');
+          $('confirm-peer').disabled = false;
+          show('confirmation');
+          state('等待確認');
+        } catch { failure(s); }
+      };
+      if (channel.readyState === 'open') channel.onopen();
+    }
+    function transmit(s, data) {
+      if (live !== s) return false;
+      try {
+        s.dc.send(data instanceof ArrayBuffer ? data : JSON.stringify(data));
+        return true;
+      } catch { failure(s); return false; }
+    }
+    function connect(s) {
+      if (live !== s || !s.localOK || !s.otherOK) return;
+      clearTimeout(s.timer);
+      clearCodes();
+      s.ready = true;
+      state('已連線',true);
+      view('connected');
+      notice();
+      set('limit',canStream
+        ? '接收大檔請選「另存新檔」。傳輸期間請保持兩邊頁面開啟。'
+        : '本機可暫存 64 MiB。請及時下載並移除，傳輸時請勿關閉頁面。');
+    }
+    bind('confirm-peer', () => {
+      const s = live;
+      if (!s?.open || s.localOK) return;
+      if (!transmit(s,{type:'confirm'})) return;
+      s.localOK = true;
+      $('confirm-peer').disabled = true;
+      set('confirm-peer','等待對方確認…');
+      connect(s);
+    });
+
+    function addText(text, mine) {
+      const list = $('thread');
+      const row = document.createElement('li');
+      if (mine) row.className = 'mine';
+      const info = document.createElement('div');
+      info.className = 'row small';
+      const when = new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+      info.append((mine ? '本機' : '對方') + ' · ' + when);
+      const button = document.createElement('button');
+      button.className = 'link';
+      button.textContent = '複製';
+      const body = document.createElement('p');
+      body.dir = 'auto';
+      body.textContent = text;
+      button.onclick = () => copy(text, body);
+      info.append(button);
+      row.append(info,body);
+      list.append(row);
+      if (list.children.length > 30) list.firstChild.remove();
+      show('thread');
+      list.scrollTop = list.scrollHeight;
+    }
+    $('draft').oninput = () => { $('send-text').disabled = !$('draft').value.trim(); };
+    $('compose').onsubmit = event => {
+      event.preventDefault();
+      const text = $('draft').value;
+      if (!live?.ready || text.length > 2000 || !text.trim()) return;
+      if (transmit(live,{type:'text',text})) {
+        addText(text,true);
+        $('draft').value = '';
+        $('send-text').disabled = true;
+      }
+    };
+
+    const canStream = window.isSecureContext && typeof window.showSaveFilePicker === 'function';
+    const MiB = 1024*1024, capacity = 64*MiB, maxFile = 64*1024*MiB;
+    const chunk = 16384-4, windowBytes = 1024*1024, ackStep = 256*1024;
+    const downloads = new Map();
+    let held = 0;
+
+    function cleanName(input) {
+      const name = input.split(/[\\/]/).pop().replace(/[\x00-\x1f\x7f<>:"|?*\u202a-\u202e\u2066-\u2069]/g,'_')
+        .trim().replace(/^[. ]+/,'').slice(0,180).replace(/[. ]+$/,'');
+      if (!name) return '檔案';
+      return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name) ? '_' + name : name;
+    }
+    function size(n) {
+      if (n < 1024) return Math.floor(n) + ' B';
+      const unit = Math.min(3,Math.floor(Math.log2(n)/10));
+      return (n / 1024 ** unit).toFixed(1) + [' B',' KiB',' MiB',' GiB'][unit];
+    }
+    function progress(side,job,n) {
+      const time = performance.now();
+      if (job.updated && time - job.updated < 160 && n < job.size) return;
+      job.updated = time;
+      const fraction = job.size ? n / job.size : 1;
+      $(side+'-progress').value = fraction;
+      let label = Math.floor(fraction * 100) + '%　' + size(n) + ' / ' + size(job.size);
+      if (n > 0 && n < job.size && time - job.start > 700) {
+        const rate = n*1000/(time-job.start);
+        const seconds = Math.ceil((job.size-n)/rate);
+        label += ' · ' + size(rate) + '/s · 約剩 ' + (seconds > 90 ? Math.ceil(seconds/60)+' 分鐘' : seconds+' 秒');
+      }
+      set(side+'-status',label);
+    }
+    function release(row) {
+      const ref = downloads.get(row);
+      if (ref) {
+        URL.revokeObjectURL(ref.url);
+        held -= ref.size;
+        downloads.delete(row);
+      }
+      row.remove();
+      show('history',$('records').children.length > 0);
+      show('storage-hint',downloads.size > 0);
+      if (live?.rx?.state === 'waiting') updateCapacity(live.rx);
+    }
+    function logFile(job,label,blob) {
+      const list = $('records');
+      const row = document.createElement('li');
+      const name = document.createElement('b');
+      name.textContent = job.name;
+      const info = document.createElement('p');
+      info.className = 'small';
+      info.textContent = label + ' · ' + size(job.size);
+      row.append(name,info);
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        held += blob.size;
+        downloads.set(row,{url,size:blob.size});
+        const link = document.createElement('a');
+        link.href = url;
+        link.className = 'action';
+        link.download = job.name;
+        link.textContent = '下載';
+        const remove = document.createElement('button');
+        remove.className = 'link';
+        remove.textContent = '移除暫存';
+        remove.onclick = () => { if (confirm('移除這個檔案的暫存？已下載的檔案會保留。')) release(row); };
+        const group = document.createElement('div');
+        group.className = 'row';
+        group.append(link,remove);
+        row.append(group);
+      }
+      list.prepend(row);
+      const old = [...list.children].filter(el => !downloads.has(el));
+      for (const expired of old.slice(30)) expired.remove();
+      show('history');
+      show('storage-hint',downloads.size > 0);
+      list.scrollTop = 0;
+    }
+    bind('clear-history', () => {
+      if (downloads.size && !confirm('清除紀錄時也會移除暫存檔案，請先下載需要的項目。確定繼續？')) return;
+      for (const row of [...$('records').children]) release(row);
+    });
+
+    function offerNext(s) {
+      if (!s.ready || live !== s || s.tx) return;
+      const file = s.queue.shift();
+      if (!file) { show('sending',false); show('pick'); return; }
+      const job = s.tx = {file,id:random(),name:cleanName(file.name),size:file.size,state:'offered',offset:0,acked:0};
+      show('sending');
+      show('pick',false);
+      set('tx-title','等待對方接收' + (s.queue.length ? ' · 另有 ' + s.queue.length + ' 個檔案' : ''));
+      set('tx-file',job.name + '　' + size(job.size));
+      $('tx-progress').value = 0;
+      set('tx-status','對方確認後就會開始傳送。');
+      set('stop-send',s.queue.length ? '取消整批' : '取消傳送');
+      transmit(s,{type:'offer',id:job.id,name:job.name,size:job.size});
+    }
+    function choose(files) {
+      if (!live?.ready || live.tx || !files.length) return;
+      if (files.length > 50 || files.some(f => f.size > maxFile || !Number.isSafeInteger(f.size))) {
+        notice('一次最多選取 50 個檔案，每個檔案上限為 64 GiB。',true);
+        return;
+      }
+      notice();
+      live.queue = files;
+      offerNext(live);
+    }
+    bind('pick', () => $('files').click());
+    $('files').onchange = event => { choose([...event.target.files]); event.target.value = ''; };
+    for (const name of ['dragover','drop']) document.addEventListener(name,event => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    });
+    $('pick').ondragover = event => { event.preventDefault(); $('pick').classList.add('over'); };
+    $('pick').ondragleave = () => $('pick').classList.remove('over');
+    $('pick').ondrop = event => {
+      event.preventDefault();
+      $('pick').classList.remove('over');
+      choose([...event.dataTransfer.files]);
+    };
+    bind('stop-send', () => {
+      const s = live;
+      if (!s?.tx) return;
+      if (!transmit(s,{type:'cancel',id:s.tx.id})) return;
+      s.tx = null;
+      s.queue.length = 0;
+      offerNext(s);
+      notice('已停止傳送。');
+    });
+
+    // A bounded sliding window limits outstanding data even when disk writes lag.
+    // Each frame includes the sender's transfer id so late frames can be discarded.
+    async function pump(s,job) {
+      if (live !== s || s.tx !== job || job.busy || job.state !== 'sending') return;
+      job.busy = true;
+      try {
+        while (job.offset < job.size) {
+          const count = Math.min(windowBytes - (job.offset-job.acked),512*1024,job.size-job.offset);
+          if (count <= 0 || s.dc.bufferedAmount > 512*1024) return;
+          const bytes = new Uint8Array(await job.file.slice(job.offset,job.offset+count).arrayBuffer());
+          if (live !== s || s.tx !== job) return;
+          assert(bytes.length === count);
+          for (let offset = 0; offset < count; offset += chunk) {
+            const payload = bytes.subarray(offset,offset+chunk);
+            const packet = new Uint8Array(4+payload.length);
+            new DataView(packet.buffer).setUint32(0,job.id);
+            packet.set(payload,4);
+            if (!transmit(s,packet.buffer)) return;
+            job.offset += payload.length;
+          }
+        }
+        job.state = 'sent';
+        set('tx-title','等待對方確認收齊');
+        transmit(s,{type:'end',id:job.id});
+      } catch {
+        if (live !== s || s.tx !== job) return;
+        transmit(s,{type:'cancel',id:job.id});
+        logFile(job,'無法讀取原始檔案');
+        s.tx = null;
+        offerNext(s);
+      } finally { job.busy = false; }
+    }
+
+    function updateCapacity(job) {
+      const fit = held+job.size <= capacity && downloads.size < 50;
+      show('accept',fit);
+      show('save-as',canStream);
+      set('rx-status',fit ? '先確認檔案來源，接收後可在傳輸紀錄下載。' :
+        canStream ? '檔案超過剩餘暫存空間。請選擇「另存新檔」直接寫入。' :
+        job.size > capacity ? '此瀏覽器僅允許暫存 64 MiB。請改用可直接寫入檔案的瀏覽器，或 Windows 版。' :
+        '暫存空間不足。請先下載並移除先前收到的檔案。');
+    }
+    function receiveOffer(s,m) {
+      assert(!s.rx && typeof m.name === 'string' && m.name.length <= 512 && Number.isSafeInteger(m.size) && m.size >= 0 && m.size <= maxFile);
+      const job = s.rx = {id:m.id,name:cleanName(m.name),size:m.size,state:'waiting',offset:0,acked:0,parts:[]};
+      set('rx-title','對方想傳送檔案');
+      set('rx-file',job.name + '　' + size(job.size));
+      $('rx-progress').value = 0;
+      set('reject','拒絕');
+      $('reject').disabled = false;
+      updateCapacity(job);
+      show('receiving');
+      $('receiving').scrollIntoView({block:'nearest'});
+    }
+    async function accept(save) {
+      const s = live, job = s?.rx;
+      if (job?.state !== 'waiting') return;
+      if (!save && (held+job.size > capacity || downloads.size >= 50)) return;
+      job.state = 'selecting';
+      show('accept',false);
+      show('save-as',false);
+      if (save) {
+        try {
+          const handle = await window.showSaveFilePicker({suggestedName:job.name});
+          if (s.rx !== job) return;
+          const writer = await handle.createWritable();
+          if (s.rx !== job) { await writer.abort(); return; }
+          job.writer = writer;
+        } catch (error) {
+          if (s.rx !== job) return;
+          job.state = 'waiting';
+          updateCapacity(job);
+          if (error.name !== 'AbortError') set('rx-status','無法寫入這個位置，請重新選擇。');
+          return;
+        }
+      }
+      job.state = 'active';
+      job.start = performance.now();
+      set('rx-title','正在接收');
+      set('rx-status','等待傳輸資料…');
+      set('reject','取消接收');
+      transmit(s,{type:'accept',id:job.id});
+    }
+    bind('accept', () => accept(false));
+    bind('save-as', () => accept(true));
+    function discard(s) {
+      const job = s.rx;
+      s.rx = null;
+      if (job?.writer && job.state !== 'closing') job.writer.abort().catch(() => {});
+      show('receiving',false);
+    }
+    function cancelJobs(s) {
+      s.tx = null;
+      s.queue.length = 0;
+      discard(s);
+    }
+    bind('reject', () => {
+      const s = live;
+      if (!s?.rx || s.rx.state === 'closing') return;
+      transmit(s,{type:'reject',id:s.rx.id});
+      discard(s);
+    });
+    async function writeChunk(s,packet) {
+      assert(packet.byteLength > 4);
+      const job = s.rx;
+      if (!job || new DataView(packet).getUint32(0) !== job.id) return;
+      assert(job.state === 'active' && job.offset+packet.byteLength-4 <= job.size);
+      const bytes = new Uint8Array(packet,4);
+      // Aggregate packets into fixed-size pages. Retaining one array per
+      // message would consume unbounded object overhead for tiny frames.
+      job.page ??= new Uint8Array(Math.min(ackStep + chunk,job.size-job.offset));
+      job.page.set(bytes,job.offset-job.acked);
+      job.offset += bytes.length;
+      if (job.offset-job.acked >= ackStep || job.offset === job.size) {
+        const block = job.page.subarray(0,job.offset-job.acked);
+        if (job.writer) await job.writer.write(block);
+        else job.parts.push(new Blob([block]));
+        if (s.rx !== job) return;
+        job.page = null;
+        job.acked = job.offset;
+        transmit(s,{type:'ack',id:job.id,n:job.offset});
+      }
+      progress('rx',job,job.offset);
+    }
+    async function finish(s,job) {
+      assert(job.state === 'active' && job.offset === job.size);
+      job.state = 'closing';
+      $('reject').disabled = true;
+      set('rx-status','正在確認儲存…');
+      if (job.writer) await job.writer.close();
+      if (s.rx !== job) return;
+      if (job.writer) logFile(job,'已儲存');
+      else logFile(job,'已接收，請下載',new Blob(job.parts,{type:'application/octet-stream'}));
+      s.rx = null;
+      show('receiving',false);
+      notice(job.writer ? '已寫入指定檔案。' : '已收齊。請到傳輸紀錄按「下載」。');
+      transmit(s,{type:'done',id:job.id});
+    }
+    async function receive(s,data) {
+      if (typeof data !== 'string') {
+        assert(s.ready);
+        try { await writeChunk(s,data); }
+        catch { writeError(s); }
+        return;
+      }
+      const m = JSON.parse(data);
+      if (m.type === 'confirm') { s.otherOK = true; connect(s); return; }
+      assert(s.ready);
+      if (m.type === 'text') {
+        assert(typeof m.text === 'string' && m.text.length <= 2000 && m.text.trim());
+        addText(m.text,false);
+        return;
+      }
+      assert(Number.isSafeInteger(m.id) && m.id >= 0 && m.id <= 0xffffffff);
+      if (m.type === 'offer') { receiveOffer(s,m); return; }
+      if (m.type === 'end' || m.type === 'cancel') {
+        if (!s.rx || m.id !== s.rx.id) return;
+        if (m.type === 'cancel') { discard(s); notice('對方已停止傳送。'); return; }
+        try { await finish(s,s.rx); }
+        catch { writeError(s); }
+        return;
+      }
+      const job = s.tx;
+      if (!job || m.id !== job.id) return;
+      if (m.type === 'accept' && job.state === 'offered') {
+        job.state = 'sending';
+        job.start = performance.now();
+        set('tx-title','正在傳送');
+        set('tx-status','正在讀取檔案…');
+        pump(s,job);
+      } else if (m.type === 'ack') {
+        assert(Number.isSafeInteger(m.n) && m.n >= job.acked && m.n <= job.offset);
+        job.acked = m.n;
+        progress('tx',job,m.n);
+        pump(s,job);
+      } else if (m.type === 'done' || m.type === 'reject') {
+        if (m.type === 'done') assert(job.state === 'sent' && job.acked === job.size);
+        logFile(job,m.type === 'done' ? '對方已收齊' : '對方未接收');
+        s.tx = null;
+        offerNext(s);
+      }
+    }
+    function writeError(s) {
+      if (live !== s || !s.rx) return;
+      transmit(s,{type:'reject',id:s.rx.id});
+      discard(s);
+      notice('寫入失敗或檔案不完整，請確認儲存空間後重新傳送。',true);
+    }
+
+    addEventListener('pagehide', () => {
+      if (live) reset('已結束連線。');
+      for (const row of [...downloads.keys()]) release(row);
+    });
+    addEventListener('beforeunload',event => {
+      if (live?.rx || live?.tx || downloads.size) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    });
+    let incomingCode = location.hash.startsWith('#ib=') ? location.hash.slice(4) : '';
+    if (incomingCode) {
+      try { history.replaceState(null,'',location.pathname+location.search); } catch { location.hash = ''; }
+    }
+    if (typeof RTCPeerConnection !== 'function') {
+      ['create','scan-invite','paste-invite'].forEach(id => $(id).disabled = true);
+      notice('此瀏覽器未提供 WebRTC。請改用新版 Safari、Chrome 或 Edge。',true);
+    } else if (incomingCode) {
+      try { unpack(incomingCode,'o'); inputCode(false,incomingCode); }
+      catch (error) { notice(error.message,true); }
+    }
+    incomingCode = '';
+  })();
+  </script>
+</body>
+</html>

@@ -1,8 +1,8 @@
-# iPhone Bridge
+# <img src="IPhoneBridge.Windows/Assets/phone-bridge-preview.png" alt="" width="54" align="center"> iPhone Bridge
 
 在同一個私人 Wi-Fi 下，讓 iPhone、Android 與 Windows 雙向傳檔。**電腦開啟接收，手機掃碼就能傳。** 支援拍照即傳、大型影片續傳、多台手機收件，以及文字和網址互傳。手機只要瀏覽器，無須安裝 App 或註冊帳號。
 
-## 下載 Windows x64 版本
+## 下載 v0.5.0
 
 直接點選下方任一版本，或到 [GitHub 最新發行版](https://github.com/Teafox113/iphone-bridge/releases/latest) 查看更新內容與 SHA-256。一般使用者無須下載原始碼或自行建置。
 
@@ -11,10 +11,12 @@
 | [免安裝版 ZIP](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Portable-x64.zip) | 想直接使用，或偶爾才傳檔 | 完整解壓縮，雙擊 `IPhoneBridge.Windows.exe`。已內含 .NET 10 |
 | [完整安裝版](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64.exe) | 想從開始功能表啟動 | 執行安裝檔，內含 .NET 10 |
 | [輕量安裝版](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Setup-x64-Light.exe) | 電腦已有 .NET 10 x64 | 安裝器會檢查 .NET Desktop Runtime 和 ASP.NET Core Runtime，缺少時提供[微軟下載頁](https://dotnet.microsoft.com/zh-tw/download/dotnet/10.0)及重新檢查按鈕 |
+| [純網頁版 HTML](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Web.html) | 兩台裝置都只想開瀏覽器 | 兩邊都開啟這個檔案，交換邀請與回覆碼，核對一致後互傳 |
+| [Android 測試版 APK](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Android-Test.apk) | 想在切換 App 後繼續上傳 | Android 8 以上，搭配 Windows 版使用。測試簽章可能改變，若無法更新請先移除舊測試版 |
 
-兩種安裝檔都使用 .NET Framework 4.8，安裝到目前 Windows 帳號。請先關閉舊程式，更新或切換安裝版本會沿用同一位置與捷徑。免安裝版獨立執行，與安裝版共用收件資料夾和風格偏好，詳見[免安裝版說明](packaging/README-Portable.txt)。
+前三項適用於 Windows x64。兩種安裝檔都使用 .NET Framework 4.8，安裝到目前 Windows 帳號。請先關閉舊程式，更新或切換安裝版本會沿用同一位置與捷徑。免安裝版獨立執行，與安裝版共用收件資料夾和風格偏好，詳見[免安裝版說明](packaging/README-Portable.txt)。
 
-## 第一次傳檔
+## 用 Windows 收件，手機掃一次就能傳
 
 1. 手機和電腦連上同一個可信任的私人 Wi-Fi。電腦也可以用網路線接到同一路由器。
 2. 在 Windows 的「收件資料夾」按「變更」選擇儲存位置。接著撥開「啟動接收」。若防火牆詢問，僅允許私人網路。
@@ -24,7 +26,26 @@
 
 > 預設使用 **HTTP，內容未加密**。請只在可信任的私人網路使用，不要開放路由器連接埠轉發或公開 QR Code 和連線碼。傳送敏感內容前，請先[設定 HTTPS](docs/HTTPS.md)。開啟檔案前請確認來源。
 
-## v0.4.0 新功能
+### Windows 工作列與通知
+
+傳檔時縮小視窗也能從工作列查看進度。多筆同時傳輸時會顯示進行中。整批收齊後，點一下通知就能開啟收件資料夾。短時間完成的傳輸會合併提醒，通知不列出檔名。可在「傳輸設定」取消勾選「傳輸完成時顯示 Windows 通知」。通知也受 Windows 通知設定與勿擾模式影響。
+
+## 兩台都用瀏覽器
+
+1. 兩邊先下載並用瀏覽器開啟[純網頁版](https://github.com/Teafox113/iphone-bridge/releases/latest/download/IPhoneBridge-Web.html)。第一台按「建立連線」，第二台用頁面裡的「掃描邀請」或「貼上配對碼」加入。
+2. 第二台顯示回覆碼後，回到第一台掃描或貼上回覆碼。親自比對兩邊的核對碼，完全一致才各自確認。接著可互傳文字或逐檔接收。
+3. 選「接收」後請到傳輸紀錄按「下載」，暫存總量上限 **64 MiB**。大檔需接收端支援「另存新檔」，才能直接寫入磁碟。傳送期間兩頁都要保持開啟。
+
+這個版本使用 WebRTC 在區網直連，沒有公用配對或中繼服務。**請用兩個純網頁版互相配對**。Windows 的 QR 和 8 位數連線碼只用於連接 Windows 程式。若手機只能預覽 HTML、需要分段續傳或多台手機同時收件，請改用上面的 Windows 掃碼流程。詳見[網頁版操作與限制](browser/README.md)。
+
+## 手機背景傳送
+
+原生傳送器可把檔案傳給 Windows v0.5.0。請先在電腦開啟接收，再到手機 App 輸入電腦顯示的完整網址和 8 位數連線碼，或貼上含連線碼的完整 QR 網址。請保持 Wi-Fi 和電腦接收開啟。系統省電、切換網路或強制結束 App 都可能中斷傳送。
+
+- **[Android 測試版](native/android/README.md)**　按「配對電腦」確認目的地，選檔後按「開始傳送」。可從通知查看進度、取消，並在原配對有效時分段續傳。日後改用正式版請先移除測試版。
+- **[iOS 16 以上的原生專案](native/ios/README.md)**　每次一檔，先準備暫存副本，再交給系統安排背景上傳。失敗時可能需整檔重傳。目前已通過未簽署建置，尚無可直接安裝的 iOS 版本。iPhone 使用者可先用 Safari 掃碼傳檔。
+
+## Windows 傳輸設定與裝置管理
 
 | 功能 | 如何使用 |
 | --- | --- |
@@ -53,9 +74,9 @@
 
 | Windows 接收進度 | 兩台手機與個別對話 | 收件與加密設定 |
 | --- | --- | --- |
-| ![v0.4.0 窄視窗的傳輸速度與時間](docs/screenshots/v040-transfer.png) | ![v0.4.0 深色裝置管理與訊息](docs/screenshots/v040-devices.png) | ![v0.4.0 GBA 風格的傳輸設定](docs/screenshots/v040-settings.png) |
+| ![v0.5.0 窄視窗的傳輸速度與時間](docs/screenshots/v050-transfer.png) | ![v0.5.0 深色裝置管理與訊息](docs/screenshots/v050-devices.png) | ![v0.5.0 GBA 風格的傳輸設定與通知](docs/screenshots/v050-settings.png) |
 
-以上為 v0.4.0 使用模擬資料的 Windows 畫面。手機上的裝置編號可用來對照電腦清單。
+以上為 v0.5.0 使用模擬資料的 Windows 畫面。手機上的裝置編號可用來對照電腦清單。
 
 ![四款介面的像素試管水位與完成狀態示意](docs/transfer-themes.gif)
 
@@ -112,7 +133,7 @@ Windows 與手機網頁可切換相同的四款介面。
 
 ## 開發進度
 
-v0.4.0 採用 C#、WinForms、ASP.NET Core / Kestrel、QRCoder 和內嵌的[手機網頁](web/index.html)。[本機傳輸檢查](tools/TransferChecks/)涵蓋分塊重試、下載、收件分類、裝置隔離、自動停收及 HTTPS。iPhone、Android 實機與 Windows 安裝升級仍待完整驗證，執行檔尚未數位簽章。
+Windows 版採用 C#、WinForms、ASP.NET Core / Kestrel、QRCoder 和內嵌的[手機網頁](web/index.html)。[本機傳輸檢查](tools/TransferChecks/)涵蓋分塊重試、下載、收件分類、裝置隔離、自動停收、HTTPS 及原生上傳。另有[原生建置紀錄](https://github.com/Teafox113/iphone-bridge/actions/workflows/mobile.yml)與[網頁版第三方授權](browser/vendor/THIRD-PARTY-NOTICES.txt)。手機實機、跨裝置網頁直連與 Windows 安裝升級仍待完整驗證。Windows 執行檔尚未數位簽章。
 
 可查看[後續功能評估](docs/ROADMAP.md)或[回報 Issue](https://github.com/Teafox113/iphone-bridge/issues)。附圖請遮住網址、QR Code、連線碼與私人檔名。
 

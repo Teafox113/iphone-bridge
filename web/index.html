@@ -7,6 +7,8 @@
   <meta name="format-detection" content="telephone=no, date=no, email=no, address=no, url=no">
   <meta name="referrer" content="strict-origin">
   <title>iPhone Bridge</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
   <style>
     :root {
       --page:#f1f5fb; --panel:#fff; --ink:#142749; --muted:#526682; --line:#dbe4f1;
@@ -61,7 +63,7 @@
     .between,.brand,.status,.themes,.theme-controls,.link,.primary,.action,.device,.item,.caption,.footnote { display:flex; align-items:center; }
     .between { justify-content:space-between; gap:8px; flex-wrap:wrap; }
     .brand { gap:10px; font-size:1.2rem; font-weight:760; letter-spacing:-.045em; }
-    .brand svg { width:38px; height:38px; border-radius:12px; background:var(--accent); color:var(--on-accent); }
+    .brand img { width:38px; height:38px; border-radius:10px; }
     .status { gap:8px; border-radius:40px; background:var(--panel); padding:6px 12px; color:var(--muted); font-size:.8rem; font-weight:650; }
     .status::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
     .status.online { background:var(--good-bg); color:var(--good); }
@@ -202,7 +204,7 @@
     .tip[open] { max-height:25vh; overflow:auto; }
     .action-bar:has(.tip[open]) { position:static; }
     .device .reading { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
-    [data-theme="gba"] :is(.status,.theme-option span,.brand svg,.preview,#pixel-anim,.meter) { border-radius:2px; }
+    [data-theme="gba"] :is(.status,.theme-option span,.brand img,.preview,#pixel-anim,.meter) { border-radius:2px; }
     [data-theme="gba"] :is(.action,.primary) { border:2px solid var(--ink); box-shadow:3px 3px var(--ink); }
     [data-theme="gba"] :is(.action,.primary):enabled:active { box-shadow:1px 1px var(--ink); }
     [data-theme="gba"] :is(svg,canvas) { image-rendering:pixelated; shape-rendering:crispEdges; }
@@ -221,7 +223,7 @@
       body { padding-left:12px; padding-right:12px; }
       #theme-name { display:none; }
       .brand { font-size:1.07rem; gap:7px; }
-      .brand svg { width:33px; height:33px; }
+      .brand img { width:33px; height:33px; }
       .status { padding:5px 9px; }
       .action { font-size:.88rem; }
       .device { gap:8px; }
@@ -265,12 +267,7 @@
   <main class="app" id="surface" data-theme="clean">
     <header class="between">
       <div class="brand">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <rect x="5.5" y="6.5" width="14" height="27" rx="3"/>
-          <path d="M11 30h3m10-4h10V11H24m4 15v4m-4 0h8"/>
-          <path d="M12 18h15m-4-4 4 4-4 4" stroke="var(--accent)" stroke-width="6"/>
-          <path d="M12 18h15m-4-4 4 4-4 4" stroke-width="2.2"/>
-        </svg>
+        <img src="icon.png" width="38" height="38" alt="">
         iPhone Bridge
       </div>
       <span class="status" id="connection-label" role="status">尚未連線</span>

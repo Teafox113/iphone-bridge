@@ -7,7 +7,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Product>iPhone Bridge</Product>
     <Company>floofyfox</Company>
     <AssemblyTitle>iPhone Bridge 安裝程式</AssemblyTitle>

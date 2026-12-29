@@ -163,6 +163,7 @@ try
     await server.StopAsync();
     Check(!server.IsRunning && server.Shares.Snapshot().Count == 0 && !Directory.EnumerateFiles(inbox, "*.part").Any(), "Stop clears all shares and staging files");
     await FeatureChecks.Run(root);
+    await NativeChecks.Run(root);
     await DeviceChecks.Run(root);
 }
 finally
