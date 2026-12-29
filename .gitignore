@@ -21,3 +21,14 @@ tools/TransferChecks/obj/
 *.p12
 *.key
 *.pem
+*.jks
+*.keystore
+*.mobileprovision
+*.p8
+**/xcuserdata/
+**/DerivedData/
+**/*.xcuserstate
+native/android/local.properties
+native/android/.gradle/
+native/android/.idea/
+native/android/**/build/

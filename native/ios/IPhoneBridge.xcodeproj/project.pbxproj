@@ -1,0 +1,136 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		AB0000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = { AB0000000000000000000002 = { CreatedOnToolsVersion = 16.0; }; };
+			};
+			buildConfigurationList = AB0000000000000000000010;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hant";
+			hasScannedForEncodings = 0;
+			knownRegions = ("zh-Hant", Base, en);
+			mainGroup = AB0000000000000000000003;
+			productRefGroup = AB0000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AB0000000000000000000002);
+		};
+		AB0000000000000000000002 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000000000000000000011;
+			buildPhases = (AB0000000000000000000006, AB0000000000000000000007, AB0000000000000000000008);
+			buildRules = ();
+			dependencies = ();
+			name = IPhoneBridge;
+			productName = IPhoneBridge;
+			productReference = AB0000000000000000000009;
+			productType = "com.apple.product-type.application";
+		};
+		AB0000000000000000000003 = { isa = PBXGroup; children = (AB0000000000000000000005, AB0000000000000000000004); sourceTree = "<group>"; };
+		AB0000000000000000000004 = { isa = PBXGroup; children = (AB0000000000000000000009); name = Products; sourceTree = "<group>"; };
+		AB0000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				AB0000000000000000000020,
+				AB0000000000000000000021,
+				AB0000000000000000000022,
+				AB0000000000000000000023,
+				AB0000000000000000000024,
+				AB0000000000000000000025,
+			);
+			path = IPhoneBridge;
+			sourceTree = "<group>";
+		};
+		AB0000000000000000000006 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AB0000000000000000000030, AB0000000000000000000031, AB0000000000000000000032, AB0000000000000000000033);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB0000000000000000000007 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AB0000000000000000000008 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AB0000000000000000000034); runOnlyForDeploymentPostprocessing = 0; };
+		AB0000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IPhoneBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000010 = { isa = XCConfigurationList; buildConfigurations = (AB0000000000000000000012, AB0000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AB0000000000000000000011 = { isa = XCConfigurationList; buildConfigurations = (AB0000000000000000000014, AB0000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AB0000000000000000000012 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AB0000000000000000000013 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AB0000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = IPhoneBridge/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.floofyfox.iphonebridge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AB0000000000000000000015 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = IPhoneBridge/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.floofyfox.iphonebridge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AB0000000000000000000020 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeApp.swift; sourceTree = "<group>"; };
+		AB0000000000000000000021 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeAPI.swift; sourceTree = "<group>"; };
+		AB0000000000000000000022 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StagedFile.swift; sourceTree = "<group>"; };
+		AB0000000000000000000023 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transfers.swift; sourceTree = "<group>"; };
+		AB0000000000000000000024 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AB0000000000000000000025 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AB0000000000000000000030 = { isa = PBXBuildFile; fileRef = AB0000000000000000000020; };
+		AB0000000000000000000031 = { isa = PBXBuildFile; fileRef = AB0000000000000000000021; };
+		AB0000000000000000000032 = { isa = PBXBuildFile; fileRef = AB0000000000000000000022; };
+		AB0000000000000000000033 = { isa = PBXBuildFile; fileRef = AB0000000000000000000023; };
+		AB0000000000000000000034 = { isa = PBXBuildFile; fileRef = AB0000000000000000000024; };
+	};
+	rootObject = AB0000000000000000000001;
+}

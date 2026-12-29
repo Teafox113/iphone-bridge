@@ -1,0 +1,54 @@
+name: Native mobile builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/mobile.yml'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build Android test app
+        working-directory: native/android
+        run: gradle --no-daemon --console=plain :app:assembleDebug
+      - name: Verify APK signature and test application ID
+        run: |
+          set -eu
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          cp native/android/app/build/outputs/apk/debug/app-debug.apk IPhoneBridge-Android-Test.apk
+          "$tools/apksigner" verify --verbose IPhoneBridge-Android-Test.apk
+          "$tools/aapt" dump badging IPhoneBridge-Android-Test.apk | grep -F "package: name='com.floofyfox.bridge.test'"
+          sha256sum IPhoneBridge-Android-Test.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Android-test
+          path: IPhoneBridge-Android-Test.apk
+          if-no-files-found: error
+          retention-days: 7
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile iOS without personal signing material
+        run: |
+          xcodebuild -project native/ios/IPhoneBridge.xcodeproj -scheme IPhoneBridge -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project native/ios/IPhoneBridge.xcodeproj -scheme IPhoneBridge -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
